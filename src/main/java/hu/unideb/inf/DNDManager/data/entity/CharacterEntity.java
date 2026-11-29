@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "Character")
+@Table(name = "Characters")
 @Getter
 @Setter
 @AllArgsConstructor
@@ -22,8 +22,8 @@ public class CharacterEntity {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    private UserEntity user;
+    @JoinColumn(name = "userId", nullable = false)
+    private UserEntity userId;
     @Column(name = "name",length = 100,nullable = false)
     private String name;
     @Column(name = "race",length = 100)
@@ -46,7 +46,7 @@ public class CharacterEntity {
     private String backGround;
     @Column(name = "desc",length = 1000)
     private String desc;
-    @OneToMany(mappedBy = "character", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "characterId", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CharacterClassEntity> classes = new ArrayList<>();
     @Column(name = "currentHp")
     private Integer currentHp;

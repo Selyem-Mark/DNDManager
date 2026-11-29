@@ -18,8 +18,9 @@ public class CharacterClassEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "characterId")
-    private Long characterId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "characterId",nullable = false)
+    private CharacterEntity characterId;
     @Column(name = "classname")
     private String classname;
     @Column(name = "level")

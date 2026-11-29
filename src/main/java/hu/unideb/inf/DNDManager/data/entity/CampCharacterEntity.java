@@ -20,15 +20,15 @@ public class CampCharacterEntity {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "CampId", nullable = false)
+    @JoinColumn(name = "campId", nullable = false)
     private CampEntity campId;
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "CharacterId", nullable = false)
+    @JoinColumn(name = "characterId", nullable = false)
     private CharacterEntity characterId;
     @Column(name = "status")
     private String status;
     @Column(name = "joined")
-    private LocalDate jouned;
+    private LocalDate joined;
 
 
 }

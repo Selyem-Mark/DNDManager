@@ -17,10 +17,10 @@ public class LocationEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "tamplate")
-    private Boolean isTamplate =false;
+    @Column(name = "template", nullable = false)
+    private Boolean isTemplate =false;
 
-    @Column(name = "name")
+    @Column(name = "name", nullable = false)
     private String name;
     @Column(name = "type")
     private String type;

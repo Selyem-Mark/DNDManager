@@ -33,19 +33,19 @@ public class CampEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "locId")
     private LocationEntity currentLocation;
-    @Column(name = "sessionNumber", length = 100)
+    @Column(name = "sessionNumber")
     private int sessionNumber;
-    @Column(name = "campStart", length = 100)
+    @Column(name = "campStart")
     private LocalDate campStart;
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "dm")
+    @JoinColumn(name = "dm", nullable = false)
     private UserEntity dm;
-    @Column(name = "dmnote", length = 100)
+    @Column(name = "dmNote", length = 100)
     private String dmNote;
-    @OneToMany(mappedBy = "camp", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "campId", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CampCharacterEntity> campCharacters = new ArrayList<>();
 
-    @OneToMany(mappedBy = "camp", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "campId", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CampMonsterEntity> campMonsters = new ArrayList<>();
 
 }
