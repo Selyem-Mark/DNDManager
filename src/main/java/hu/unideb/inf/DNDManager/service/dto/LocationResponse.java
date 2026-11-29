@@ -1,0 +1,15 @@
+package hu.unideb.inf.DNDManager.service.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record LocationResponse(
+        Long id,
+        Boolean isTemplate,
+        String name,
+        String type,
+        String desc,
+        String dmNote,
+        Long userId
+) {
+}
