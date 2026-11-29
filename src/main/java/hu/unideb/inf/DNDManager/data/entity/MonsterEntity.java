@@ -35,6 +35,6 @@ public class MonsterEntity {
     @Column(name = "dl")
     private Integer dl;
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "userId")
-    private UserEntity userId;
+    @JoinColumn(name = "user")
+    private UserEntity user;
 }

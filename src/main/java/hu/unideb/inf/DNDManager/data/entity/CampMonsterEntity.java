@@ -18,12 +18,12 @@ public class CampMonsterEntity {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "campId", nullable = false)
-    private CampEntity campId;
+    @JoinColumn(name = "camp", nullable = false)
+    private CampEntity camp;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "monsterId", nullable = false)
-    private MonsterEntity monsterId;
+    @JoinColumn(name = "monster", nullable = false)
+    private MonsterEntity monster;
 
     @Column(name = "current_hp")
     private Integer currentHp;

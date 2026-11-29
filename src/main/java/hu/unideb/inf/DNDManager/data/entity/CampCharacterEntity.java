@@ -20,11 +20,11 @@ public class CampCharacterEntity {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "campId", nullable = false)
-    private CampEntity campId;
+    @JoinColumn(name = "camp", nullable = false)
+    private CampEntity camp;
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "characterId", nullable = false)
-    private CharacterEntity characterId;
+    @JoinColumn(name = "character", nullable = false)
+    private CharacterEntity character;
     @Column(name = "status")
     private String status;
     @Column(name = "joined")

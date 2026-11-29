@@ -42,10 +42,10 @@ public class CampEntity {
     private UserEntity dm;
     @Column(name = "dmNote", length = 100)
     private String dmNote;
-    @OneToMany(mappedBy = "campId", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "camp", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CampCharacterEntity> campCharacters = new ArrayList<>();
 
-    @OneToMany(mappedBy = "campId", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "camp", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CampMonsterEntity> campMonsters = new ArrayList<>();
 
 }

@@ -29,6 +29,6 @@ public class LocationEntity {
     @Column(name = "dmNote")
     private String dmNote;
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "userId")
-    private UserEntity userId;
+    @JoinColumn(name = "user")
+    private UserEntity user;
 }

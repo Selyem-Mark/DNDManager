@@ -19,8 +19,8 @@ public class CharacterClassEntity {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "characterId",nullable = false)
-    private CharacterEntity characterId;
+    @JoinColumn(name = "character",nullable = false)
+    private CharacterEntity character;
     @Column(name = "classname")
     private String classname;
     @Column(name = "level")
