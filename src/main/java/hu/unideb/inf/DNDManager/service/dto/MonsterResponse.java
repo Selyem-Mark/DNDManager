@@ -5,8 +5,11 @@ public record MonsterResponse(
         Boolean isTemplate,
         String name,
         String type,
+        Integer maxHp,
+        Integer ac,
         String desc,
         String dmNote,
-        Long userId
+        Integer dl,
+        Long user
 ) {
 }
