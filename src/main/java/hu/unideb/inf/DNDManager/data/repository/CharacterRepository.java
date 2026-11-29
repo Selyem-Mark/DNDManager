@@ -1,0 +1,7 @@
+package hu.unideb.inf.DNDManager.data.repository;
+
+import hu.unideb.inf.DNDManager.data.entity.CharacterEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface CharacterRepository extends JpaRepository<CharacterEntity, Long> {
+}
