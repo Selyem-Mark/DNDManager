@@ -1,0 +1,58 @@
+package hu.unideb.inf.DNDManager.data.entity;
+
+
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "Character")
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
+public class CharacterEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private UserEntity user;
+    @Column(name = "name",length = 100,nullable = false)
+    private String name;
+    @Column(name = "race",length = 100)
+    private String race;
+    @Column(name = "lvl")
+    private Integer lvl = 1;
+    @Column(name = "str")
+    private Integer str;
+    @Column(name = "dex")
+    private Integer dex;
+    @Column(name = "con")
+    private Integer con;
+    @Column(name = "inte")
+    private Integer inte;
+    @Column(name = "wis")
+    private Integer wis;
+    @Column(name = "cha")
+    private Integer cha;
+    @Column(name = "backGround",length = 1000)
+    private String backGround;
+    @Column(name = "desc",length = 1000)
+    private String desc;
+    @OneToMany(mappedBy = "character", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<CharacterClassEntity> classes = new ArrayList<>();
+    @Column(name = "currentHp")
+    private Integer currentHp;
+    @Column(name = "maxHp")
+    private Integer maxHp;
+    @Column(name = "ac")
+    private Integer ac;
+
+}
