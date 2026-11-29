@@ -32,7 +32,7 @@
     <dependencies>
         <dependency>
             <groupId>org.mapstruct</groupId>
-            <artifactId>mapstruct-parent</artifactId>
+            <artifactId>mapstruct</artifactId>
             <version>1.6.3</version>
         </dependency>
         <dependency>

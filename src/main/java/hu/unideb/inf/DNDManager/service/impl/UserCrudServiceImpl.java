@@ -1,61 +1,100 @@
 package hu.unideb.inf.DNDManager.service.impl;
 
-
 import hu.unideb.inf.DNDManager.data.entity.UserEntity;
 import hu.unideb.inf.DNDManager.data.repository.UserRepository;
 import hu.unideb.inf.DNDManager.service.UserCrudService;
 import hu.unideb.inf.DNDManager.service.dto.UserCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.UserResponse;
 import hu.unideb.inf.DNDManager.service.dto.UserUpdateRequest;
+import hu.unideb.inf.DNDManager.service.mapper.UserMapper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
+
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class UserCrudServiceImpl implements UserCrudService {
 
-
+    private static final Set<String> canBeSorted = Set.of(
+            "id",  "username", "email", "nem");
     private final UserRepository userRepository;
-    public UserCrudServiceImpl(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
+    private final UserMapper userMapper;
 
-    private void uniqeTest(String username ,String email) {
-        if (userRepository.existsByUsername(username)){
-            throw new IllegalArgumentException("Username already exists" + username);
+    private void uniqeTest(String username ,String email,Long id) {
+        boolean emailFoglalt = id == null
+                ? userRepository.existsByEmail(email) : userRepository.existsByEmailAndNotId(email, id);
+        if (emailFoglalt) {
+            throw new IllegalArgumentException("Email is already in use");
         }
-        if (userRepository.existsByEmail(email)){
-            throw new IllegalArgumentException("Email already exists" + email);
+        boolean nevFoglalt = id == null
+                ? userRepository.existsByUsername(username)
+                : userRepository.existsByUsernameAndNotId(username, id);
+        if (nevFoglalt) {
+            throw new IllegalArgumentException("Username is already in use");
         }
     }
 
+    private UserEntity findEntityById(Long id) {
+        return userRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("User not found"));
+    }
+
 
     @Override
-    public UserResponse save(UserCreateRequest request) {
-        uniqeTest(request.username(), request.email());
-        return null;
+    @Transactional
+    public UserResponse save(UserCreateRequest request,Long id) {
+        uniqeTest(request.username(), request.email(),id);
+        UserEntity userEntity = userMapper.toEntity(request);
+        return userMapper.toResponse(userRepository.save(userEntity));
     }
 
     @Override
-    public UserResponse update(UserUpdateRequest request) {
-        return null;
+    @Transactional
+    public UserResponse update(Long id,UserUpdateRequest request) {
+        UserEntity userEntity = findEntityById(id);
+        uniqeTest(request.username(), request.email(),id);
+        userMapper.updateEntity(request, userEntity);
+        userRepository.flush();
+        return userMapper.toResponse(userEntity);
     }
 
     @Override
-    public UserResponse findById(long id) {
-        return null;
+    public UserResponse findById(Long id) {
+        return userMapper.toResponse(userRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("User not found")));
     }
 
     @Override
     public Page<UserResponse> findAll(String username, Pageable pageable) {
-        return null;
+        for (Sort.Order order : pageable.getSort()) {
+            if (!canBeSorted.contains(order.getProperty())) {
+                throw new IllegalArgumentException("Sort property is not supported");
+            }
+        }
+        Sort sort = pageable.getSort();
+        if (sort.getOrderFor("id") == null) {
+            sort = sort.and(Sort.by("id"));
+        }
+        Pageable limited = PageRequest.of(pageable.getPageNumber(), Math.min(pageable.getPageSize(), 100), sort);
+        Page<UserEntity> entities = username == null || username.isBlank()?userRepository.findAll(limited):userRepository.findAllByUsernameContainingIgnoreCase(username, limited);
+        return entities.map(userMapper::toResponse);
     }
 
     @Override
-    public void deleteById(long id) {
-
+    @Transactional
+    public void deleteById(Long id) {
+        userRepository.delete(findEntityById(id));
     }
 
     @Override
+    @Transactional
     public void deleteAll() {
-
+        userRepository.deleteAll();
     }
 }
