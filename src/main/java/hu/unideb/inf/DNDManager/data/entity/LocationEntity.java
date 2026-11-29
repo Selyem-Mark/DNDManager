@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "CampCharacter")
+@Table(name = "Location")
 @Getter
 @Setter
 @AllArgsConstructor
