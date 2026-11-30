@@ -28,6 +28,7 @@ import java.util.Set;
 public class LocationCrudServiceImpl implements LocationCrudService {
     private static final Set<String> CAN_BE_SORTED = Set.of("id", "name", "type");
 
+    private final CurrentUserService currentUserService;
     private final LocationRepository locationRepository;
     private final UserRepository userRepository;
     private final LocationMapper locationMapper;
@@ -107,6 +108,8 @@ public class LocationCrudServiceImpl implements LocationCrudService {
         if (isTemplate(entity)) {
             throw new UnchangeableException("Template location cannot be deleted");
         }
+        Long ownerId = entity.getUser() != null ? entity.getUser().getId() : null;
+        currentUserService.checkOwnerOrAdmin(ownerId);
         locationRepository.delete(entity);
     }
 

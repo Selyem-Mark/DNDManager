@@ -22,11 +22,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class AuthServiceImpl implements AuthenticationService{
+
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
-    // Ha már van TokenService-ed, injektáld be ide (private final TokenService tokenService;)
+    private final TokenService tokenService;
 
     @Override
     public void register(UserCreateRequest request) {
@@ -59,7 +60,6 @@ public class AuthServiceImpl implements AuthenticationService{
         UserEntity user = userRepository.findByUsername(request.username())
                 .orElseThrow(() -> new BadRequestException("Invalid credentials"));
 
-        // Ha van TokenService: return tokenService.generateToken(user);
-        return user.getUsername();
+        return tokenService.generateToken(user);
     }
 }

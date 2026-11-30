@@ -29,6 +29,7 @@ import java.util.Set;
 public class CampCharacterCrudServiceImpl implements CampCharacterCrudService {
     private static final Set<String> CAN_BE_SORTED = Set.of("id", "status", "joined");
 
+    private final CurrentUserService currentUserService;
     private final CampCharacterRepository campCharacterRepository;
     private final CampRepository campRepository;
     private final CharacterRepository characterRepository;
@@ -99,7 +100,12 @@ public class CampCharacterCrudServiceImpl implements CampCharacterCrudService {
     @Override
     @Transactional
     public void deleteById(Long id) {
-        campCharacterRepository.delete(findEntityById(id));
+        CampCharacterEntity entity = findEntityById(id);
+        Long ownerId = (entity.getCamp() != null && entity.getCamp().getDm() != null)
+                ? entity.getCamp().getDm().getId()
+                : null;
+        currentUserService.checkOwnerOrAdmin(ownerId);
+        campCharacterRepository.delete(entity);
     }
 
     @Override

@@ -28,6 +28,7 @@ import java.util.Set;
 public class MonsterCrudServiceImpl implements MonsterCrudService {
     private static final Set<String> CAN_BE_SORTED = Set.of("id", "name", "type", "maxHp", "ac", "dl");
 
+    private final CurrentUserService currentUserService;
     private final MonsterRepository monsterRepository;
     private final UserRepository userRepository;
     private final MonsterMapper monsterMapper;
@@ -105,8 +106,10 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
     public void deleteById(Long id) {
         MonsterEntity entity = findEntityById(id);
         if (isTemplate(entity)) {
-            throw new UnchangeableException("Template monster cannot be deleted");
+            throw new UnchangeableException("Template location cannot be deleted");
         }
+        Long ownerId = entity.getUser() != null ? entity.getUser().getId() : null;
+        currentUserService.checkOwnerOrAdmin(ownerId);
         monsterRepository.delete(entity);
     }
 

@@ -28,6 +28,7 @@ public class CharacterClassCrudServiceImpl implements CharacterClassCrudService 
 
     private static final Set<String> CAN_BE_SORTED = Set.of("id", "classname", "level");
 
+    private final CurrentUserService currentUserService;
     private final CharacterClassRepository characterClassRepository;
     private final CharacterRepository characterRepository;
     private final CharacterClassMapper characterClassMapper;
@@ -90,7 +91,12 @@ public class CharacterClassCrudServiceImpl implements CharacterClassCrudService 
     @Override
     @Transactional
     public void deleteById(Long id) {
-        characterClassRepository.delete(findEntityById(id));
+        CharacterClassEntity entity = findEntityById(id);
+        Long ownerId = (entity.getCharacter() != null && entity.getCharacter().getUser() != null)
+                ? entity.getCharacter().getUser().getId()
+                : null;
+        currentUserService.checkOwnerOrAdmin(ownerId);
+        characterClassRepository.delete(entity);
     }
 
     @Override

@@ -27,6 +27,7 @@ import java.util.Set;
 public class CharacterCrudServiceImpl implements CharacterCrudService {
     private static final Set<String> CAN_BE_SORTED = Set.of("id", "name", "race", "lvl", "ac");
 
+    private final CurrentUserService currentUserService;
     private final CharacterRepository characterRepository;
     private final UserRepository userRepository;
     private final CharacterMapper characterMapper;
@@ -95,7 +96,10 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
     @Override
     @Transactional
     public void deleteById(Long id) {
-        characterRepository.delete(findEntityById(id));
+        CharacterEntity entity = findEntityById(id);
+        Long ownerId = entity.getUser() != null ? entity.getUser().getId() : null;
+        currentUserService.checkOwnerOrAdmin(ownerId);
+        characterRepository.delete(entity);
     }
 
     @Override

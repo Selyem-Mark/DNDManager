@@ -29,6 +29,7 @@ import java.util.Set;
 public class CampMonsterCrudServiceImpl implements CampMonsterCrudService {
     private static final Set<String> CAN_BE_SORTED = Set.of("id", "currentHp");
 
+    private final CurrentUserService currentUserService;
     private final CampMonsterRepository campMonsterRepository;
     private final CampRepository campRepository;
     private final MonsterRepository monsterRepository;
@@ -97,7 +98,12 @@ public class CampMonsterCrudServiceImpl implements CampMonsterCrudService {
     @Override
     @Transactional
     public void deleteById(Long id) {
-        campMonsterRepository.delete(findEntityById(id));
+        CampMonsterEntity entity = findEntityById(id);
+        Long ownerId = (entity.getCamp() != null && entity.getCamp().getDm() != null)
+                ? entity.getCamp().getDm().getId()
+                : null;
+        currentUserService.checkOwnerOrAdmin(ownerId);
+        campMonsterRepository.delete(entity);
     }
 
     @Override
