@@ -5,6 +5,7 @@ import hu.unideb.inf.DNDManager.data.repository.UserRepository;
 import hu.unideb.inf.DNDManager.service.AuthenticationService;
 import hu.unideb.inf.DNDManager.service.dto.UserCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.UserLoginRequest;
+import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
 import hu.unideb.inf.DNDManager.service.exeption.ConflictException;
 import hu.unideb.inf.DNDManager.service.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
@@ -56,7 +57,7 @@ public class AuthServiceImpl implements AuthenticationService{
         SecurityContextHolder.setContext(context);
 
         UserEntity user = userRepository.findByUsername(request.username())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid credentials"));
+                .orElseThrow(() -> new BadRequestException("Invalid credentials"));
 
         // Ha van TokenService: return tokenService.generateToken(user);
         return user.getUsername();

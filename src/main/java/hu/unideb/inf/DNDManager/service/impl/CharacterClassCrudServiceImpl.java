@@ -39,7 +39,7 @@ public class CharacterClassCrudServiceImpl implements CharacterClassCrudService 
 
     private CharacterClassEntity findEntityById(Long id) {
         return characterClassRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("CharacterClass not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Character Class not found"));
     }
 
     @Override

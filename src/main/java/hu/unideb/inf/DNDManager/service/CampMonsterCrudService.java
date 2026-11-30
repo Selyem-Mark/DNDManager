@@ -11,7 +11,7 @@ public interface CampMonsterCrudService {
 	CampMonsterResponse save(CampMonsterCreateRequest request);
     CampMonsterResponse update(Long id, CampMonsterUpdateRequest request);
     CampMonsterResponse findById(Long id);
-    Page<CampMonsterResponse> findAll(String name, Pageable pageable);
+    Page<CampMonsterResponse> findAll(Pageable pageable);
     void deleteById(Long id);
     void deleteAll();
 }

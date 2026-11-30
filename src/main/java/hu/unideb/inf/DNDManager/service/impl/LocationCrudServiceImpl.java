@@ -8,6 +8,7 @@ import hu.unideb.inf.DNDManager.service.LocationCrudService;
 import hu.unideb.inf.DNDManager.service.dto.LocationCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.LocationResponse;
 import hu.unideb.inf.DNDManager.service.dto.LocationUpdateRequest;
+import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
 import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
 import hu.unideb.inf.DNDManager.service.exeption.UnchangeableException;
 import hu.unideb.inf.DNDManager.service.mapper.LocationMapper;
@@ -60,7 +61,7 @@ public class LocationCrudServiceImpl implements LocationCrudService {
     public LocationResponse update(Long id, LocationUpdateRequest request) {
         LocationEntity entity = findEntityById(id);
         if (isTemplate(entity)) {
-            throw new IllegalArgumentException("Template location cannot be modified");
+            throw new UnchangeableException("Template location cannot be modified");
         }
         UserEntity user = resolveUser(request.user());
         locationMapper.updateEntity(request, entity);
@@ -81,7 +82,7 @@ public class LocationCrudServiceImpl implements LocationCrudService {
     public Page<LocationResponse> findAll(String name, Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!CAN_BE_SORTED.contains(order.getProperty())) {
-                throw new UnchangeableException("Sort property is not supported");
+                throw new BadRequestException("Sort property is not supported");
             }
         }
         Sort sort = pageable.getSort();

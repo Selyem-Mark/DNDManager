@@ -57,7 +57,7 @@ public class CampCrudServiceImpl implements CampCrudService {
     @Transactional
     public CampResponse save(CampCreateRequest request) {
         if (campRepository.existsByName(request.name())) {
-            throw new BadRequestException("Campaing name is already in use");
+            throw new ConflictException("Campaign name is already in use");
         }
         CampEntity entity = campMapper.toEntity(request);
         entity.setDm(resolveDm(request.dm()));
@@ -70,7 +70,7 @@ public class CampCrudServiceImpl implements CampCrudService {
     public CampResponse update(Long id, CampUpdateRequest request) {
         CampEntity entity = findEntityById(id);
         if (!entity.getName().equals(request.name()) && campRepository.existsByName(request.name())) {
-            throw new ConflictException("Camp name is already in use");
+            throw new ConflictException("Campaign name is already in use");
         }
         campMapper.updateEntity(request, entity);
         entity.setDm(resolveDm(request.dm()));

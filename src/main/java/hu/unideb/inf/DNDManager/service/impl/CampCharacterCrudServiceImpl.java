@@ -36,7 +36,7 @@ public class CampCharacterCrudServiceImpl implements CampCharacterCrudService {
 
     private CampEntity resolveCamp(Long campId) {
         return campRepository.findById(campId)
-                .orElseThrow(() -> new ResourceNotFoundException("Campaing not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Campaign not found"));
     }
 
     private CharacterEntity resolveCharacter(Long characterId) {
@@ -46,7 +46,7 @@ public class CampCharacterCrudServiceImpl implements CampCharacterCrudService {
 
     private CampCharacterEntity findEntityById(Long id) {
         return campCharacterRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Campaing Character not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Campaign Character not found"));
     }
 
     @Override

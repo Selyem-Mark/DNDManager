@@ -36,7 +36,7 @@ public class CampMonsterCrudServiceImpl implements CampMonsterCrudService {
 
     private CampEntity resolveCamp(Long campId) {
         return campRepository.findById(campId)
-                .orElseThrow(() -> new ResourceNotFoundException("Camp not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Campaign not found"));
     }
 
     private MonsterEntity resolveMonster(Long monsterId) {
@@ -46,7 +46,7 @@ public class CampMonsterCrudServiceImpl implements CampMonsterCrudService {
 
     private CampMonsterEntity findEntityById(Long id) {
         return campMonsterRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("CampMonster not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Campaign Monster not found"));
     }
 
     @Override
@@ -75,7 +75,7 @@ public class CampMonsterCrudServiceImpl implements CampMonsterCrudService {
     }
 
     @Override
-    public Page<CampMonsterResponse> findAll(String name, Pageable pageable) {
+    public Page<CampMonsterResponse> findAll(Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!CAN_BE_SORTED.contains(order.getProperty())) {
                 throw new BadRequestException("Sort property is not supported");
