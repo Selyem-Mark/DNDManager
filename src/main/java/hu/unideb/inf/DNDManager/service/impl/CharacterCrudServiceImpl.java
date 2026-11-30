@@ -8,6 +8,8 @@ import hu.unideb.inf.DNDManager.service.CharacterCrudService;
 import hu.unideb.inf.DNDManager.service.dto.CharacterCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.CharacterResponse;
 import hu.unideb.inf.DNDManager.service.dto.CharacterUpdateRequest;
+import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
+import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
 import hu.unideb.inf.DNDManager.service.mapper.CharacterMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -31,12 +33,12 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
 
     private UserEntity resolveUser(Long userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
     private CharacterEntity findEntityById(Long id) {
         return characterRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Character not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Character not found"));
     }
 
     @Override
@@ -72,7 +74,7 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
     public Page<CharacterResponse> findAll(String name, Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!CAN_BE_SORTED.contains(order.getProperty())) {
-                throw new IllegalArgumentException("Sort property is not supported");
+                throw new BadRequestException("Sort property is not supported");
             }
         }
         Sort sort = pageable.getSort();

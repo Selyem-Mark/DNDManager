@@ -10,6 +10,8 @@ import hu.unideb.inf.DNDManager.service.CampCharacterCrudService;
 import hu.unideb.inf.DNDManager.service.dto.CampCharacterCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.CampCharacterResponse;
 import hu.unideb.inf.DNDManager.service.dto.CampCharacterUpdateRequest;
+import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
+import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
 import hu.unideb.inf.DNDManager.service.mapper.CampCharacterMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -34,17 +36,17 @@ public class CampCharacterCrudServiceImpl implements CampCharacterCrudService {
 
     private CampEntity resolveCamp(Long campId) {
         return campRepository.findById(campId)
-                .orElseThrow(() -> new IllegalArgumentException("Camp not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Campaing not found"));
     }
 
     private CharacterEntity resolveCharacter(Long characterId) {
         return characterRepository.findById(characterId)
-                .orElseThrow(() -> new IllegalArgumentException("Character not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Character not found"));
     }
 
     private CampCharacterEntity findEntityById(Long id) {
         return campCharacterRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("CampCharacter not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Campaing Character not found"));
     }
 
     @Override
@@ -76,7 +78,7 @@ public class CampCharacterCrudServiceImpl implements CampCharacterCrudService {
     public Page<CampCharacterResponse> findAll(String name, Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!CAN_BE_SORTED.contains(order.getProperty())) {
-                throw new IllegalArgumentException("Sort property is not supported");
+                throw new BadRequestException("Sort property is not supported");
             }
         }
         Sort sort = pageable.getSort();

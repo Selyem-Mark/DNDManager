@@ -8,6 +8,9 @@ import hu.unideb.inf.DNDManager.service.MonsterCrudService;
 import hu.unideb.inf.DNDManager.service.dto.MonsterCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.MonsterResponse;
 import hu.unideb.inf.DNDManager.service.dto.MonsterUpdateRequest;
+import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
+import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
+import hu.unideb.inf.DNDManager.service.exeption.UnchangeableException;
 import hu.unideb.inf.DNDManager.service.mapper.MonsterMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -31,12 +34,12 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
 
     private UserEntity resolveUser(Long userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
     private MonsterEntity findEntityById(Long id) {
         return monsterRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Monster not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Monster not found"));
     }
 
     private boolean isTemplate(MonsterEntity entity) {
@@ -58,7 +61,7 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
     public MonsterResponse update(Long id, MonsterUpdateRequest request) {
         MonsterEntity entity = findEntityById(id);
         if (isTemplate(entity)) {
-            throw new IllegalArgumentException("Template monster cannot be modified");
+            throw new UnchangeableException("Template monster cannot be modified");
         }
         UserEntity user = resolveUser(request.user());
         monsterMapper.updateEntity(request, entity);
@@ -79,7 +82,7 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
     public Page<MonsterResponse> findAll(String name, Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!CAN_BE_SORTED.contains(order.getProperty())) {
-                throw new IllegalArgumentException("Sort property is not supported");
+                throw new BadRequestException("Sort property is not supported");
             }
         }
         Sort sort = pageable.getSort();
@@ -102,7 +105,7 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
     public void deleteById(Long id) {
         MonsterEntity entity = findEntityById(id);
         if (isTemplate(entity)) {
-            throw new IllegalArgumentException("Template monster cannot be deleted");
+            throw new UnchangeableException("Template monster cannot be deleted");
         }
         monsterRepository.delete(entity);
     }

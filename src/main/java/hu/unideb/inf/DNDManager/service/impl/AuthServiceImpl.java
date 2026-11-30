@@ -5,6 +5,7 @@ import hu.unideb.inf.DNDManager.data.repository.UserRepository;
 import hu.unideb.inf.DNDManager.service.AuthenticationService;
 import hu.unideb.inf.DNDManager.service.dto.UserCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.UserLoginRequest;
+import hu.unideb.inf.DNDManager.service.exeption.ConflictException;
 import hu.unideb.inf.DNDManager.service.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -29,11 +30,11 @@ public class AuthServiceImpl implements AuthenticationService{
     @Override
     public void register(UserCreateRequest request) {
         if (userRepository.existsByUsername(request.username())) {
-            throw new IllegalArgumentException("Username is already in use");
+            throw new ConflictException("Username is already in use");
         }
         if (request.email() != null && !request.email().isBlank()
                 && userRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Email is already in use");
+            throw new ConflictException("Email is already in use");
         }
 
         UserEntity user = userMapper.toEntity(request);

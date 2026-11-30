@@ -8,6 +8,8 @@ import hu.unideb.inf.DNDManager.service.LocationCrudService;
 import hu.unideb.inf.DNDManager.service.dto.LocationCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.LocationResponse;
 import hu.unideb.inf.DNDManager.service.dto.LocationUpdateRequest;
+import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
+import hu.unideb.inf.DNDManager.service.exeption.UnchangeableException;
 import hu.unideb.inf.DNDManager.service.mapper.LocationMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -31,12 +33,12 @@ public class LocationCrudServiceImpl implements LocationCrudService {
 
     private UserEntity resolveUser(Long userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
     private LocationEntity findEntityById(Long id) {
         return locationRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Location not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Location not found"));
     }
 
     private boolean isTemplate(LocationEntity entity) {
@@ -79,7 +81,7 @@ public class LocationCrudServiceImpl implements LocationCrudService {
     public Page<LocationResponse> findAll(String name, Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!CAN_BE_SORTED.contains(order.getProperty())) {
-                throw new IllegalArgumentException("Sort property is not supported");
+                throw new UnchangeableException("Sort property is not supported");
             }
         }
         Sort sort = pageable.getSort();
@@ -102,7 +104,7 @@ public class LocationCrudServiceImpl implements LocationCrudService {
     public void deleteById(Long id) {
         LocationEntity entity = findEntityById(id);
         if (isTemplate(entity)) {
-            throw new IllegalArgumentException("Template location cannot be deleted");
+            throw new UnchangeableException("Template location cannot be deleted");
         }
         locationRepository.delete(entity);
     }

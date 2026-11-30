@@ -10,6 +10,8 @@ import hu.unideb.inf.DNDManager.service.CampMonsterCrudService;
 import hu.unideb.inf.DNDManager.service.dto.CampMonsterCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.CampMonsterResponse;
 import hu.unideb.inf.DNDManager.service.dto.CampMonsterUpdateRequest;
+import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
+import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
 import hu.unideb.inf.DNDManager.service.mapper.CampMonsterMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -34,17 +36,17 @@ public class CampMonsterCrudServiceImpl implements CampMonsterCrudService {
 
     private CampEntity resolveCamp(Long campId) {
         return campRepository.findById(campId)
-                .orElseThrow(() -> new IllegalArgumentException("Camp not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Camp not found"));
     }
 
     private MonsterEntity resolveMonster(Long monsterId) {
         return monsterRepository.findById(monsterId)
-                .orElseThrow(() -> new IllegalArgumentException("Monster not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Monster not found"));
     }
 
     private CampMonsterEntity findEntityById(Long id) {
         return campMonsterRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("CampMonster not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("CampMonster not found"));
     }
 
     @Override
@@ -76,7 +78,7 @@ public class CampMonsterCrudServiceImpl implements CampMonsterCrudService {
     public Page<CampMonsterResponse> findAll(String name, Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!CAN_BE_SORTED.contains(order.getProperty())) {
-                throw new IllegalArgumentException("Sort property is not supported");
+                throw new BadRequestException("Sort property is not supported");
             }
         }
         Sort sort = pageable.getSort();

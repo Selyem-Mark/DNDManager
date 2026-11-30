@@ -10,6 +10,9 @@ import hu.unideb.inf.DNDManager.service.CampCrudService;
 import hu.unideb.inf.DNDManager.service.dto.CampCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.CampResponse;
 import hu.unideb.inf.DNDManager.service.dto.CampUpdateRequest;
+import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
+import hu.unideb.inf.DNDManager.service.exeption.ConflictException;
+import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
 import hu.unideb.inf.DNDManager.service.mapper.CampMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -34,7 +37,7 @@ public class CampCrudServiceImpl implements CampCrudService {
 
     private UserEntity resolveDm(Long dmId) {
         return userRepository.findById(dmId)
-                .orElseThrow(() -> new IllegalArgumentException("DM user not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("DM user not found"));
     }
 
     private LocationEntity resolveLocation(Long locationId) {
@@ -42,19 +45,19 @@ public class CampCrudServiceImpl implements CampCrudService {
             return null;
         }
         return locationRepository.findById(locationId)
-                .orElseThrow(() -> new IllegalArgumentException("Location not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Location not found"));
     }
 
     private CampEntity findEntityById(Long id) {
         return campRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Camp not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Campaign not found"));
     }
 
     @Override
     @Transactional
     public CampResponse save(CampCreateRequest request) {
         if (campRepository.existsByName(request.name())) {
-            throw new IllegalArgumentException("Camp name is already in use");
+            throw new BadRequestException("Campaing name is already in use");
         }
         CampEntity entity = campMapper.toEntity(request);
         entity.setDm(resolveDm(request.dm()));
@@ -67,7 +70,7 @@ public class CampCrudServiceImpl implements CampCrudService {
     public CampResponse update(Long id, CampUpdateRequest request) {
         CampEntity entity = findEntityById(id);
         if (!entity.getName().equals(request.name()) && campRepository.existsByName(request.name())) {
-            throw new IllegalArgumentException("Camp name is already in use");
+            throw new ConflictException("Camp name is already in use");
         }
         campMapper.updateEntity(request, entity);
         entity.setDm(resolveDm(request.dm()));
@@ -85,7 +88,7 @@ public class CampCrudServiceImpl implements CampCrudService {
     public Page<CampResponse> findAll(String name, Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!CAN_BE_SORTED.contains(order.getProperty())) {
-                throw new IllegalArgumentException("Sort property is not supported");
+                throw new BadRequestException("Sort property is not supported");
             }
         }
         Sort sort = pageable.getSort();

@@ -6,6 +6,9 @@ import hu.unideb.inf.DNDManager.service.UserCrudService;
 import hu.unideb.inf.DNDManager.service.dto.UserCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.UserResponse;
 import hu.unideb.inf.DNDManager.service.dto.UserUpdateRequest;
+import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
+import hu.unideb.inf.DNDManager.service.exeption.ConflictException;
+import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
 import hu.unideb.inf.DNDManager.service.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -35,18 +38,18 @@ public class UserCrudServiceImpl implements UserCrudService {
             emailFoglalt = false;
         }
         if (emailFoglalt) {
-            throw new IllegalArgumentException("Email is already in use");
+            throw new ConflictException("Email is already in use");
         }
         boolean nevFoglalt = id == null
                 ? userRepository.existsByUsername(username)
                 : userRepository.existsByUsernameAndIdNot(username, id);
         if (nevFoglalt) {
-            throw new IllegalArgumentException("Username is already in use");
+            throw new ConflictException("Username is already in use");
         }
     }
 
     private UserEntity findEntityById(Long id) {
-        return userRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        return userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
 
@@ -70,14 +73,14 @@ public class UserCrudServiceImpl implements UserCrudService {
 
     @Override
     public UserResponse findById(Long id) {
-        return userMapper.toResponse(userRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("User not found")));
+        return userMapper.toResponse(userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found")));
     }
 
     @Override
     public Page<UserResponse> findAll(String username, Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!canBeSorted.contains(order.getProperty())) {
-                throw new IllegalArgumentException("Sort property is not supported");
+                throw new BadRequestException("Sort property is not supported");
             }
         }
         Sort sort = pageable.getSort();
