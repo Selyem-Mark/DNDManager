@@ -10,6 +10,6 @@ public record LocationResponse(
         String type,
         String desc,
         String dmNote,
-        Long userId
+        Long user
 ) {
 }

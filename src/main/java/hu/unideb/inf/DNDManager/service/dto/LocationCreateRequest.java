@@ -9,6 +9,6 @@ public record LocationCreateRequest(
         String type,
         String desc,
         String dmNote,
-        Long userId
+        Long user
 ) {
 }

@@ -10,14 +10,14 @@ import org.mapstruct.MappingTarget;
 
 @Mapper(componentModel = "spring")
 public interface LocationMapper {
-    @Mapping(target = "userId",source = "userId.id")
+    @Mapping(target = "user",source = "user.id")
     LocationResponse toResponse(LocationEntity entity);
 
     @Mapping(target = "id",ignore = true)
-    @Mapping(target = "userId",ignore = true)
+    @Mapping(target = "user",ignore = true)
     LocationEntity toEntity(LocationCreateRequest request);
 
     @Mapping(target = "id",ignore = true)
-    @Mapping(target = "userId",ignore = true)
+    @Mapping(target = "user",ignore = true)
     void updateEntity(LocationUpdateRequest request, @MappingTarget LocationEntity entity);
 }

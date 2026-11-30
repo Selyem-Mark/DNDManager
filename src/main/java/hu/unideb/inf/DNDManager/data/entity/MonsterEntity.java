@@ -17,7 +17,7 @@ public class MonsterEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "template", nullable = false)
+    @Column(name = "isTemplate", nullable = false)
     private Boolean isTemplate =false;
 
     @Column(name = "name",nullable = false, length = 100)
@@ -35,6 +35,6 @@ public class MonsterEntity {
     @Column(name = "dl")
     private Integer dl;
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user")
+    @JoinColumn(name = "user",nullable = false)
     private UserEntity user;
 }

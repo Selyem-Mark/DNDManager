@@ -1,4 +1,108 @@
 package hu.unideb.inf.DNDManager.service.impl;
 
-public class CampCharacterCrudServiceImpl {
+import hu.unideb.inf.DNDManager.data.entity.CampCharacterEntity;
+import hu.unideb.inf.DNDManager.data.entity.CampEntity;
+import hu.unideb.inf.DNDManager.data.entity.CharacterEntity;
+import hu.unideb.inf.DNDManager.data.repository.CampCharacterRepository;
+import hu.unideb.inf.DNDManager.data.repository.CampRepository;
+import hu.unideb.inf.DNDManager.data.repository.CharacterRepository;
+import hu.unideb.inf.DNDManager.service.CampCharacterCrudService;
+import hu.unideb.inf.DNDManager.service.dto.CampCharacterCreateRequest;
+import hu.unideb.inf.DNDManager.service.dto.CampCharacterResponse;
+import hu.unideb.inf.DNDManager.service.dto.CampCharacterUpdateRequest;
+import hu.unideb.inf.DNDManager.service.mapper.CampCharacterMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Set;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class CampCharacterCrudServiceImpl implements CampCharacterCrudService {
+    private static final Set<String> CAN_BE_SORTED = Set.of("id", "status", "joined");
+
+    private final CampCharacterRepository campCharacterRepository;
+    private final CampRepository campRepository;
+    private final CharacterRepository characterRepository;
+    private final CampCharacterMapper campCharacterMapper;
+
+    private CampEntity resolveCamp(Long campId) {
+        return campRepository.findById(campId)
+                .orElseThrow(() -> new IllegalArgumentException("Camp not found"));
+    }
+
+    private CharacterEntity resolveCharacter(Long characterId) {
+        return characterRepository.findById(characterId)
+                .orElseThrow(() -> new IllegalArgumentException("Character not found"));
+    }
+
+    private CampCharacterEntity findEntityById(Long id) {
+        return campCharacterRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("CampCharacter not found"));
+    }
+
+    @Override
+    @Transactional
+    public CampCharacterResponse save(CampCharacterCreateRequest request) {
+        CampCharacterEntity entity = campCharacterMapper.toEntity(request);
+        entity.setCamp(resolveCamp(request.camp()));
+        entity.setCharacter(resolveCharacter(request.character()));
+        return campCharacterMapper.toResponse(campCharacterRepository.save(entity));
+    }
+
+    @Override
+    @Transactional
+    public CampCharacterResponse update(Long id, CampCharacterUpdateRequest request) {
+        CampCharacterEntity entity = findEntityById(id);
+        campCharacterMapper.updateEntity(request, entity);
+        entity.setCamp(resolveCamp(request.camp()));
+        entity.setCharacter(resolveCharacter(request.character()));
+        campCharacterRepository.flush();
+        return campCharacterMapper.toResponse(entity);
+    }
+
+    @Override
+    public CampCharacterResponse findById(Long id) {
+        return campCharacterMapper.toResponse(findEntityById(id));
+    }
+
+    @Override
+    public Page<CampCharacterResponse> findAll(String name, Pageable pageable) {
+        for (Sort.Order order : pageable.getSort()) {
+            if (!CAN_BE_SORTED.contains(order.getProperty())) {
+                throw new IllegalArgumentException("Sort property is not supported");
+            }
+        }
+        Sort sort = pageable.getSort();
+        if (sort.getOrderFor("id") == null) {
+            sort = sort.and(Sort.by("id"));
+        }
+        Pageable limited = PageRequest.of(
+                pageable.getPageNumber(),
+                Math.min(pageable.getPageSize(), 100),
+                sort
+        );
+        Page<CampCharacterEntity> page = (name == null || name.isBlank())
+                ? campCharacterRepository.findAll(limited)
+                : campCharacterRepository.findAllByStatusContainingIgnoreCase(name, limited);
+        return page.map(campCharacterMapper::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public void deleteById(Long id) {
+        campCharacterRepository.delete(findEntityById(id));
+    }
+
+    @Override
+    @Transactional
+    public void deleteAll() {
+        campCharacterRepository.deleteAll();
+    }
 }

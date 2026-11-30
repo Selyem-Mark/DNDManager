@@ -49,8 +49,8 @@ public class UserCrudServiceImpl implements UserCrudService {
 
     @Override
     @Transactional
-    public UserResponse save(UserCreateRequest request,Long id) {
-        uniqeTest(request.username(), request.email(),id);
+    public UserResponse save(UserCreateRequest request) {
+        uniqeTest(request.username(), request.email(),null);
         UserEntity userEntity = userMapper.toEntity(request);
         return userMapper.toResponse(userRepository.save(userEntity));
     }

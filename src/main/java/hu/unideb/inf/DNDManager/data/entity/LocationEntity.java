@@ -17,7 +17,7 @@ public class LocationEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "template", nullable = false)
+    @Column(name = "isTemplate", nullable = false)
     private Boolean isTemplate =false;
 
     @Column(name = "name", nullable = false)
@@ -29,6 +29,6 @@ public class LocationEntity {
     @Column(name = "dmNote")
     private String dmNote;
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user")
+    @JoinColumn(name = "user",nullable = false)
     private UserEntity user;
 }
