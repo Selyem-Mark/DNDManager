@@ -35,7 +35,7 @@ public class CampMonsterCrudController {private final CampMonsterCrudService cam
     public Page<CampMonsterResponse> findAll(
             @RequestParam(required = false) @Size(max = 100) String name,
             @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        return campMonsterService.findAll(name, pageable);
+        return campMonsterService.findAll(pageable);
     }
 
     @GetMapping("/{id}")

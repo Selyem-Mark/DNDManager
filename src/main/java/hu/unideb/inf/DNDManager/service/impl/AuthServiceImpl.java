@@ -3,6 +3,7 @@ package hu.unideb.inf.DNDManager.service.impl;
 import hu.unideb.inf.DNDManager.data.entity.UserEntity;
 import hu.unideb.inf.DNDManager.data.repository.UserRepository;
 import hu.unideb.inf.DNDManager.service.AuthenticationService;
+import hu.unideb.inf.DNDManager.service.UserService;
 import hu.unideb.inf.DNDManager.service.dto.UserCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.UserLoginRequest;
 import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
@@ -14,6 +15,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +30,7 @@ public class AuthServiceImpl implements AuthenticationService{
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final UserService userService;
 
     @Override
     public void register(UserCreateRequest request) {
@@ -47,19 +50,17 @@ public class AuthServiceImpl implements AuthenticationService{
 
     @Override
     public String login(UserLoginRequest request) {
-        SecurityContext context = SecurityContextHolder.getContext();
         Authentication auth = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.username(),
                         request.password()
                 )
         );
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(auth);
         SecurityContextHolder.setContext(context);
 
-        UserEntity user = userRepository.findByUsername(request.username())
-                .orElseThrow(() -> new BadRequestException("Invalid credentials"));
-
-        return tokenService.generateToken(user);
+        UserDetails userDetails = userService.getUserDetailsService().loadUserByUsername(request.username());
+        return tokenService.generateToken(userDetails);
     }
 }

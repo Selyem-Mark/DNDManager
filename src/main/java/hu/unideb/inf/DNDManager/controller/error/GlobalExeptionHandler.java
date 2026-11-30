@@ -15,6 +15,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -163,5 +164,14 @@ public class GlobalExeptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle(title);
         problem.setProperty("errors", List.of());
         return problem;
+    }
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException exception) {
+        return problem(
+                HttpStatus.FORBIDDEN,
+                "hozzaferes-megtagadva",
+                "Hozzáférés megtagadva",
+                exception.getMessage() != null ? exception.getMessage() : "Nincs jogosultsága a művelethez."
+        );
     }
 }
