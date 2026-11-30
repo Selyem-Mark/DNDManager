@@ -4,14 +4,11 @@ import hu.unideb.inf.DNDManager.data.entity.UserEntity;
 import hu.unideb.inf.DNDManager.service.dto.UserCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.UserResponse;
 import hu.unideb.inf.DNDManager.service.dto.UserUpdateRequest;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
-import org.mapstruct.ReportingPolicy;
+import org.mapstruct.*;
 
 import java.util.List;
 
-@Mapper(componentModel = "spring",unmappedTargetPolicy = ReportingPolicy.ERROR)
+@Mapper(componentModel = "spring",unmappedTargetPolicy = ReportingPolicy.ERROR,nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface UserMapper {
     UserResponse toResponse(UserEntity userEntity);
 

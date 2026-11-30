@@ -4,11 +4,9 @@ import hu.unideb.inf.DNDManager.data.entity.CampEntity;
 import hu.unideb.inf.DNDManager.service.dto.CampCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.CampResponse;
 import hu.unideb.inf.DNDManager.service.dto.CampUpdateRequest;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
+import org.mapstruct.*;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring",unmappedTargetPolicy = ReportingPolicy.ERROR,nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface CampMapper {
     @Mapping(target = "currentLocation", source = "currentLocation.id")
     @Mapping(target = "dm", source = "dm.id")

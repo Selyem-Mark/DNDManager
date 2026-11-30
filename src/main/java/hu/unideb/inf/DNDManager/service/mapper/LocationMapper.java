@@ -4,11 +4,9 @@ import hu.unideb.inf.DNDManager.data.entity.LocationEntity;
 import hu.unideb.inf.DNDManager.service.dto.LocationCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.LocationResponse;
 import hu.unideb.inf.DNDManager.service.dto.LocationUpdateRequest;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
+import org.mapstruct.*;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring",unmappedTargetPolicy = ReportingPolicy.ERROR,nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface LocationMapper {
     @Mapping(target = "user",source = "user.id")
     LocationResponse toResponse(LocationEntity entity);

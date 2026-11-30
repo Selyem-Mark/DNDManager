@@ -4,11 +4,9 @@ import hu.unideb.inf.DNDManager.data.entity.CharacterEntity;
 import hu.unideb.inf.DNDManager.service.dto.CharacterCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.CharacterResponse;
 import hu.unideb.inf.DNDManager.service.dto.CharacterUpdateRequest;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
+import org.mapstruct.*;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring",unmappedTargetPolicy = ReportingPolicy.ERROR,nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface CharacterMapper {
     @Mapping(target = "user", source = "user.id")
     CharacterResponse toResponse(CharacterEntity entity);

@@ -4,11 +4,9 @@ import hu.unideb.inf.DNDManager.data.entity.CampCharacterEntity;
 import hu.unideb.inf.DNDManager.service.dto.CampCharacterCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.CampCharacterResponse;
 import hu.unideb.inf.DNDManager.service.dto.CampCharacterUpdateRequest;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
+import org.mapstruct.*;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring",unmappedTargetPolicy = ReportingPolicy.ERROR,nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface CampCharacterMapper {
     @Mapping(target = "camp", source = "camp.id")
     @Mapping(target = "character", source = "character.id")

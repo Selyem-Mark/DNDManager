@@ -4,11 +4,9 @@ import hu.unideb.inf.DNDManager.data.entity.MonsterEntity;
 import hu.unideb.inf.DNDManager.service.dto.MonsterCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.MonsterResponse;
 import hu.unideb.inf.DNDManager.service.dto.MonsterUpdateRequest;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
+import org.mapstruct.*;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring",unmappedTargetPolicy = ReportingPolicy.ERROR,nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface MonsterMapper {
     @Mapping(target = "user", source = "user.id")
     MonsterResponse toResponse(MonsterEntity entity);
