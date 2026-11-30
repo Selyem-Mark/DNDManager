@@ -12,6 +12,6 @@ import java.util.Optional;
 public interface CampRepository extends JpaRepository<CampEntity, Long> {
     Optional<CampEntity> findByName(String name);
     boolean existsByName(String name);
-    List<CampEntity> findByDm_Id(Long dmId);
+    List<CampEntity> findByDm_Id(Long dm);
     Page<CampEntity> findAllByNameContainingIgnoreCase(String name, Pageable pageable);
 }

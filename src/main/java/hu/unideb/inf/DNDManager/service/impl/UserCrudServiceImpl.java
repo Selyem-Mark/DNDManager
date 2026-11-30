@@ -30,13 +30,16 @@ public class UserCrudServiceImpl implements UserCrudService {
 
     private void uniqeTest(String username ,String email,Long id) {
         boolean emailFoglalt = id == null
-                ? userRepository.existsByEmail(email) : userRepository.existsByEmailAndNotId(email, id);
+                ? userRepository.existsByEmail(email) : userRepository.existsByEmailAndIdNot(email, id);
+        if (email == null){
+            emailFoglalt = false;
+        }
         if (emailFoglalt) {
             throw new IllegalArgumentException("Email is already in use");
         }
         boolean nevFoglalt = id == null
                 ? userRepository.existsByUsername(username)
-                : userRepository.existsByUsernameAndNotId(username, id);
+                : userRepository.existsByUsernameAndIdNot(username, id);
         if (nevFoglalt) {
             throw new IllegalArgumentException("Username is already in use");
         }
@@ -52,7 +55,7 @@ public class UserCrudServiceImpl implements UserCrudService {
     public UserResponse save(UserCreateRequest request) {
         uniqeTest(request.username(), request.email(),null);
         UserEntity userEntity = userMapper.toEntity(request);
-        return userMapper.toResponse(userRepository.save(userEntity));
+        return userMapper.toResponse(userRepository.saveAndFlush(userEntity));
     }
 
     @Override

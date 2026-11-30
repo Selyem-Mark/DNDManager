@@ -10,7 +10,7 @@ import java.util.List;
 
 public interface LocationRepository extends JpaRepository<LocationEntity, Long> {
     List<LocationEntity> findByIsTemplateTrue();
-    List<LocationEntity> findByUserId_Id(Long user);
+    List<LocationEntity> findByUserId(Long user);
     Page<LocationEntity> findAllByNameContainingIgnoreCase(String name, Pageable pageable);
     void deleteAllByIsTemplateFalse();
 

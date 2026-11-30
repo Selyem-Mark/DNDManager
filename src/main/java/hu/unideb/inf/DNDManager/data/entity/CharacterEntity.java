@@ -22,7 +22,7 @@ public class CharacterEntity {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user", nullable = false)
+    @JoinColumn(name = "player", nullable = false)
     private UserEntity user;
     @Column(name = "name",length = 100,nullable = false)
     private String name;

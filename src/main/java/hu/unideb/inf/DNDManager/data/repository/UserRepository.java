@@ -12,7 +12,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     Optional<UserEntity> findByEmail(String email);
     Page<UserEntity> findAllByUsernameContainingIgnoreCase(String username, Pageable pageable);
     boolean existsByUsername(String username);
-    boolean existsByUsernameAndNotId(String username,Long id);
+    boolean existsByUsernameAndIdNot(String username,Long id);
     boolean existsByEmail(String email);
-    boolean existsByEmailAndNotId(String email,Long id);
+    boolean existsByEmailAndIdNot(String email,Long id);
 }

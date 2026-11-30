@@ -9,6 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface CharacterClassRepository extends JpaRepository<CharacterClassEntity, Long> {
-    List<CharacterClassEntity> findByCharacterId_Id(Long characterId);
+    List<CharacterClassEntity> findByCharacterId(Long character);
     Page<CharacterClassEntity> findAllByClassnameContainingIgnoreCase(String name, Pageable pageable);
 }

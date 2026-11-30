@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface CampCharacterRepository extends JpaRepository<CampCharacterEntity, Long> {
-    List<CampCharacterEntity> findByCampId_Id(Long campId);
-    List<CampCharacterEntity> findByCharacterId_Id(Long characterId);
+    List<CampCharacterEntity> findByCampId(Long camp);
+    List<CampCharacterEntity> findByCharacterId(Long character);
     Page<CampCharacterEntity> findAllByStatusContainingIgnoreCase(String name, Pageable pageable);
 }

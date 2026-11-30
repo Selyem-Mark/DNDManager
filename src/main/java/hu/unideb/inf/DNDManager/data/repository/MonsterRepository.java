@@ -10,7 +10,7 @@ import java.util.List;
 
 public interface MonsterRepository extends JpaRepository<MonsterEntity, Long> {
     List<MonsterEntity> findByIsTemplateTrue();
-    List<MonsterEntity> findByUserId_Id(Long userId);
+    List<MonsterEntity> findByUserId(Long user);
     Page<MonsterEntity> findAllByNameContainingIgnoreCase(String name, Pageable pageable);
     void deleteAllByIsTemplateFalse();
 }
