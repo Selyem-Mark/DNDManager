@@ -1,6 +1,7 @@
 package hu.unideb.inf.DNDManager.service.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record MonsterUpdateRequest(
@@ -12,6 +13,6 @@ public record MonsterUpdateRequest(
         String desc,
         String dmNote,
         Integer dl,
-        Long user
+        @NotNull Long user
 ) {
 }
