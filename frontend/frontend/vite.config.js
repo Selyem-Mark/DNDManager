@@ -8,4 +8,10 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  server:{
+    port:5173,
+    proxy:{
+      '/api': 'http://localhost:9090'
+    }
+  }
 })

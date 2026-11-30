@@ -16,7 +16,9 @@
     outline-offset: 2px;
   }
 }
-
+button{
+  background-color: #2e303a;
+}
 .hero {
   position: relative;
 

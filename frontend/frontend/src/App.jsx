@@ -1,122 +1,209 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
 import './App.css'
+import { getCurrentUser } from './api.js'
+import NavDrawer from './components/NavDrawer.jsx'
+import LoginPage from './pages/LoginPage.jsx'
+import CharactersPage from './pages/CharactersPage.jsx'
+import HomePage from './pages/HomePage.jsx'
+import CampPage from './pages/CampPage.jsx'
+import CurrentCampPage from './pages/CurrentCampPage.jsx'
+import CampCharactersPage from './pages/CampCharacterPage.jsx'
+import CampMonsterPage from './pages/CampMonsterPage.jsx'
+import MonsterPage from './pages/MonsterPage.jsx'
 
-function App() {
-  const [count, setCount] = useState(0)
+const VALID_VIEWS = new Set([
+  'home',
+  'characters',
+  'monsters',
+  'camp',
+  'current-camp',
+  'camp-characters',
+  'camp-monsters',
+])
+
+export default function App() {
+  const [token, setToken] = useState(() => localStorage.getItem('token'))
+  const [oldal, setOldal] = useState(() => (localStorage.getItem('token') ? 'home' : 'login'))
+  const [kivalasztottCampId, setKivalasztottCampId] = useState(null)
+  const [currentUser, setCurrentUser] = useState(null)
+  const [activeCamp, setActiveCamp] = useState(null)
+
+  useEffect(() => {
+    if (!token) {
+      setCurrentUser(null)
+      setActiveCamp(null)
+      return
+    }
+
+    let aktiv = true
+    getCurrentUser(token)
+        .then((me) => {
+          if (aktiv) setCurrentUser(me)
+        })
+        .catch(() => {
+          if (aktiv) setCurrentUser(null)
+        })
+
+    return () => {
+      aktiv = false
+    }
+  }, [token])
+
+  useEffect(() => {
+    if (!token || kivalasztottCampId == null) {
+      setActiveCamp(null)
+      return
+    }
+
+    let aktiv = true
+    fetch(`/api/camps/${kivalasztottCampId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (aktiv && data) setActiveCamp(data?.camp ?? data)
+        })
+        .catch(() => {})
+
+    return () => {
+      aktiv = false
+    }
+  }, [token, kivalasztottCampId])
+
+  function belepes(ujToken) {
+    localStorage.setItem('token', ujToken)
+    setToken(ujToken)
+    setOldal('home')
+  }
+
+  function kilepes() {
+    localStorage.removeItem('token')
+    setToken(null)
+    setCurrentUser(null)
+    setActiveCamp(null)
+    setKivalasztottCampId(null)
+    setOldal('login')
+  }
+
+  function navigal(celOldal, extra = {}) {
+    if (!token) {
+      setOldal('login')
+      return
+    }
+
+    if (extra.campId != null) {
+      setKivalasztottCampId(extra.campId)
+    }
+
+    if (VALID_VIEWS.has(celOldal)) {
+      setOldal(celOldal)
+    } else {
+      setOldal('home')
+    }
+  }
+
+  if (!token || oldal === 'login') {
+    return <LoginPage onSikeresBelepes={belepes} />
+  }
+
+  let tartalom = null
+
+  switch (oldal) {
+    case 'characters':
+      tartalom = (
+          <CharactersPage
+              token={token}
+              onNavigalas={navigal}
+              onVissza={() => navigal('home')}
+              onKilepes={kilepes}
+          />
+      )
+      break
+
+    case 'monsters':
+      tartalom = (
+          <MonsterPage
+              token={token}
+              onNavigalas={navigal}
+              onVissza={() => navigal('home')}
+              onKilepes={kilepes}
+          />
+      )
+      break
+
+    case 'camp':
+      tartalom = (
+          <CampPage
+              token={token}
+              onNavigalas={navigal}
+              onVissza={() => navigal('home')}
+              onMegnyit={(id) => navigal('current-camp', { campId: id })}
+              onKilepes={kilepes}
+          />
+      )
+      break
+
+    case 'current-camp':
+      tartalom = (
+          <CurrentCampPage
+              token={token}
+              campId={kivalasztottCampId}
+              onNavigalas={navigal}
+              onKampanyKarakterek={(id) => navigal('camp-characters', { campId: id })}
+              onKampanySzornyek={(id) => navigal('camp-monsters', { campId: id })}
+              onVissza={() => navigal('camp')}
+              onKilepes={kilepes}
+          />
+      )
+      break
+
+    case 'camp-characters':
+      tartalom = (
+          <CampCharactersPage
+              token={token}
+              campId={kivalasztottCampId}
+              onNavigalas={navigal}
+              onVissza={() => navigal('current-camp', { campId: kivalasztottCampId })}
+              onKilepes={kilepes}
+          />
+      )
+      break
+
+    case 'camp-monsters':
+      tartalom = (
+          <CampMonsterPage
+              token={token}
+              campId={kivalasztottCampId}
+              onNavigalas={navigal}
+              onVissza={() => navigal('current-camp', { campId: kivalasztottCampId })}
+              onKilepes={kilepes}
+          />
+      )
+      break
+
+    case 'home':
+    default:
+      tartalom = (
+          <HomePage
+              token={token}
+              onNavigalas={navigal}
+              onKilepes={kilepes}
+          />
+      )
+      break
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <>
+        <NavDrawer
+            currentView={oldal}
+            currentUser={currentUser}
+            campId={kivalasztottCampId}
+            camp={activeCamp}
+            onNavigalas={navigal}
+            onKilepes={kilepes}
+        />
+        {tartalom}
+      </>
   )
 }
-
-export default App

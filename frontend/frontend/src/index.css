@@ -29,6 +29,9 @@
     font-size: 16px;
   }
 }
+button{
+  background-color: #2e303a;
+}
 
 @media (prefers-color-scheme: dark) {
   :root {

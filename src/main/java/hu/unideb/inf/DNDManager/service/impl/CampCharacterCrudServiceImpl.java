@@ -21,6 +21,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Set;
 
 @Service
@@ -53,9 +54,18 @@ public class CampCharacterCrudServiceImpl implements CampCharacterCrudService {
     @Override
     @Transactional
     public CampCharacterResponse save(CampCharacterCreateRequest request) {
+        CampEntity camp = resolveCamp(request.camp());
+        CharacterEntity character = resolveCharacter(request.character());
+
+        Long dmId = camp.getDm() != null ? camp.getDm().getId() : null;
+        currentUserService.checkOwnerOrAdmin(dmId);
+
         CampCharacterEntity entity = campCharacterMapper.toEntity(request);
-        entity.setCamp(resolveCamp(request.camp()));
-        entity.setCharacter(resolveCharacter(request.character()));
+        entity.setCamp(camp);
+        entity.setCharacter(character);
+        if (entity.getStatus() == null || entity.getStatus().isBlank()) {
+            entity.setStatus("PENDING");
+        }
         return campCharacterMapper.toResponse(campCharacterRepository.save(entity));
     }
 
@@ -63,9 +73,30 @@ public class CampCharacterCrudServiceImpl implements CampCharacterCrudService {
     @Transactional
     public CampCharacterResponse update(Long id, CampCharacterUpdateRequest request) {
         CampCharacterEntity entity = findEntityById(id);
+
+        Long ownerId = (entity.getCharacter() != null && entity.getCharacter().getUser() != null)
+                ? entity.getCharacter().getUser().getId()
+                : null;
+        Long dmId = (entity.getCamp() != null && entity.getCamp().getDm() != null)
+                ? entity.getCamp().getDm().getId()
+                : null;
+
+        // A karakter tulajdonosa, a kampány DM-je vagy ADMIN módosíthatja (pl. elfogadás / elutasítás)
+        Long currentUserId = currentUserService.getCurrentUser().getId();
+        boolean isOwner = ownerId != null && ownerId.equals(currentUserId);
+        boolean isDm = dmId != null && dmId.equals(currentUserId);
+        if (!isOwner && !isDm && !"ADMIN".equalsIgnoreCase(currentUserService.getCurrentUser().getType())) {
+            currentUserService.checkOwnerOrAdmin(ownerId);
+        }
+
         campCharacterMapper.updateEntity(request, entity);
         entity.setCamp(resolveCamp(request.camp()));
         entity.setCharacter(resolveCharacter(request.character()));
+
+        if ("ACCEPTED".equalsIgnoreCase(entity.getStatus()) && entity.getJoined() == null) {
+            entity.setJoined(LocalDate.now());
+        }
+
         campCharacterRepository.flush();
         return campCharacterMapper.toResponse(entity);
     }

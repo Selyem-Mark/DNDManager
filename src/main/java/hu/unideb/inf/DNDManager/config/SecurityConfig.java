@@ -61,6 +61,7 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/users/me").authenticated()
                         .requestMatchers("/api/users/**").denyAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/*").hasRole("ADMIN")
                         .anyRequest().authenticated()

@@ -3,6 +3,7 @@ package hu.unideb.inf.DNDManager.service.impl;
 import hu.unideb.inf.DNDManager.data.entity.CampEntity;
 import hu.unideb.inf.DNDManager.data.entity.LocationEntity;
 import hu.unideb.inf.DNDManager.data.entity.UserEntity;
+import hu.unideb.inf.DNDManager.data.repository.CampCharacterRepository; // igazítsd a saját névhez
 import hu.unideb.inf.DNDManager.data.repository.CampRepository;
 import hu.unideb.inf.DNDManager.data.repository.LocationRepository;
 import hu.unideb.inf.DNDManager.data.repository.UserRepository;
@@ -16,12 +17,14 @@ import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
 import hu.unideb.inf.DNDManager.service.mapper.CampMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -32,6 +35,7 @@ public class CampCrudServiceImpl implements CampCrudService {
 
     private final CurrentUserService currentUserService;
     private final CampRepository campRepository;
+    private final CampCharacterRepository campCharacterRepository; // igazítsd a saját névhez
     private final UserRepository userRepository;
     private final LocationRepository locationRepository;
     private final CampMapper campMapper;
@@ -85,6 +89,23 @@ public class CampCrudServiceImpl implements CampCrudService {
         return campMapper.toResponse(findEntityById(id));
     }
 
+    private boolean canViewCampInList(CampEntity camp, UserEntity currentUser) {
+        if (camp == null || currentUser == null || currentUser.getId() == null) {
+            return false;
+        }
+        if ("ADMIN".equalsIgnoreCase(currentUser.getType())) {
+            return true;
+        }
+        Long userId = currentUser.getId();
+        if (camp.getDm() != null && userId.equals(camp.getDm().getId())) {
+            return true;
+        }
+        return campCharacterRepository.findByCampId(camp.getId()).stream()
+                .anyMatch(link -> link.getCharacter() != null
+                        && link.getCharacter().getUser() != null
+                        && userId.equals(link.getCharacter().getUser().getId()));
+    }
+
     @Override
     public Page<CampResponse> findAll(String name, Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
@@ -101,10 +122,26 @@ public class CampCrudServiceImpl implements CampCrudService {
                 Math.min(pageable.getPageSize(), 100),
                 sort
         );
-        Page<CampEntity> page = (name == null || name.isBlank())
-                ? campRepository.findAll(limited)
-                : campRepository.findAllByNameContainingIgnoreCase(name, limited);
-        return page.map(campMapper::toResponse);
+
+        UserEntity currentUser = currentUserService.getCurrentUser();
+        List<CampEntity> candidates = (name == null || name.isBlank())
+                ? campRepository.findAll(sort)
+                : campRepository.findAllByNameContainingIgnoreCase(name, limited).stream().toList();
+
+        List<CampEntity> visible = candidates.stream()
+                .filter(camp -> canViewCampInList(camp, currentUser))
+                .toList();
+
+        int start = (int) limited.getOffset();
+        if (start >= visible.size()) {
+            return new PageImpl<>(List.of(), limited, visible.size());
+        }
+        int end = Math.min(start + limited.getPageSize(), visible.size());
+        List<CampResponse> content = visible.subList(start, end).stream()
+                .map(campMapper::toResponse)
+                .toList();
+
+        return new PageImpl<>(content, limited, visible.size());
     }
 
     @Override

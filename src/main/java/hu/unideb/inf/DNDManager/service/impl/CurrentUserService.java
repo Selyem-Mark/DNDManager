@@ -36,4 +36,5 @@ public class CurrentUserService {
             throw new AccessDeniedException("Csak a saját rekordodat törölheted.");
         }
     }
+
 }

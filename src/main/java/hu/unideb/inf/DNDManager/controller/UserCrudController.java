@@ -1,10 +1,14 @@
 package hu.unideb.inf.DNDManager.controller;
 
 
+import hu.unideb.inf.DNDManager.data.entity.UserEntity;
+import hu.unideb.inf.DNDManager.data.repository.UserRepository;
 import hu.unideb.inf.DNDManager.service.UserCrudService;
 import hu.unideb.inf.DNDManager.service.dto.UserCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.UserResponse;
 import hu.unideb.inf.DNDManager.service.dto.UserUpdateRequest;
+import hu.unideb.inf.DNDManager.service.impl.CurrentUserService;
+import hu.unideb.inf.DNDManager.service.mapper.UserMapper;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -24,6 +28,8 @@ import java.net.URI;
 @RequiredArgsConstructor
 public class UserCrudController {
     private final UserCrudService userService;
+    private final CurrentUserService currentUserService;
+    private final UserMapper userMapper;
 
     @PostMapping
     public ResponseEntity<UserResponse> save(@Valid @RequestBody UserCreateRequest request) {
@@ -31,6 +37,11 @@ public class UserCrudController {
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(response.id()).toUri();
         return ResponseEntity.created(location).body(response);
+    }
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> getCurrentUser() {
+        UserEntity currentUser = currentUserService.getCurrentUser();
+        return ResponseEntity.ok(userMapper.toResponse(currentUser));
     }
 
     @GetMapping
