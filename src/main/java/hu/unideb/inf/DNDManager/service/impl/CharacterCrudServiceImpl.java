@@ -1,9 +1,13 @@
 package hu.unideb.inf.DNDManager.service.impl;
 
 import hu.unideb.inf.DNDManager.data.entity.CharacterEntity;
+import hu.unideb.inf.DNDManager.data.entity.FeatEntity;
+import hu.unideb.inf.DNDManager.data.entity.SpellEntity;
 import hu.unideb.inf.DNDManager.data.entity.SpellSlotEntity;
 import hu.unideb.inf.DNDManager.data.entity.UserEntity;
 import hu.unideb.inf.DNDManager.data.repository.CharacterRepository;
+import hu.unideb.inf.DNDManager.data.repository.FeatRepository;
+import hu.unideb.inf.DNDManager.data.repository.SpellRepository;
 import hu.unideb.inf.DNDManager.data.repository.UserRepository;
 import hu.unideb.inf.DNDManager.service.CharacterCrudService;
 import hu.unideb.inf.DNDManager.service.dto.CharacterCreateRequest;
@@ -21,6 +25,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -33,6 +38,8 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
     private final CurrentUserService currentUserService;
     private final CharacterRepository characterRepository;
     private final UserRepository userRepository;
+    private final FeatRepository featRepository;
+    private final SpellRepository spellRepository;
     private final CharacterMapper characterMapper;
 
     private UserEntity resolveUser(Long userId) {
@@ -43,7 +50,9 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
     private CharacterEntity findEntityById(Long id) {
         return characterRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Character not found"));
-    }private void syncSpellSlots(CharacterEntity entity, List<SpellSlotResponse> incomingSlots) {
+    }
+
+    private void syncSpellSlots(CharacterEntity entity, List<SpellSlotResponse> incomingSlots) {
         entity.getSpellSlots().clear();
         if (incomingSlots == null || incomingSlots.isEmpty()) {
             return;
@@ -68,6 +77,42 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
         }
     }
 
+    private void syncFeats(CharacterEntity entity, List<Long> featIds) {
+        entity.getFeats().clear();
+        if (featIds == null || featIds.isEmpty()) {
+            return;
+        }
+
+        Set<FeatEntity> resolved = new LinkedHashSet<>();
+        for (Long featId : featIds) {
+            if (featId == null) {
+                continue;
+            }
+            FeatEntity feat = featRepository.findById(featId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Feat not found: " + featId));
+            resolved.add(feat);
+        }
+        entity.getFeats().addAll(resolved);
+    }
+
+    private void syncSpells(CharacterEntity entity, List<Long> spellIds) {
+        entity.getSpells().clear();
+        if (spellIds == null || spellIds.isEmpty()) {
+            return;
+        }
+
+        Set<SpellEntity> resolved = new LinkedHashSet<>();
+        for (Long spellId : spellIds) {
+            if (spellId == null) {
+                continue;
+            }
+            SpellEntity spell = spellRepository.findById(spellId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Spell not found: " + spellId));
+            resolved.add(spell);
+        }
+        entity.getSpells().addAll(resolved);
+    }
+
     @Override
     @Transactional
     public CharacterResponse save(CharacterCreateRequest request) {
@@ -77,6 +122,8 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
         }
         entity.setUser(resolveUser(request.user()));
         syncSpellSlots(entity, request.spellSlots());
+        syncFeats(entity, request.feats());
+        syncSpells(entity, request.spells());
         return characterMapper.toResponse(characterRepository.save(entity));
     }
 
@@ -90,6 +137,8 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
         }
         entity.setUser(resolveUser(request.user()));
         syncSpellSlots(entity, request.spellSlots());
+        syncFeats(entity, request.feats());
+        syncSpells(entity, request.spells());
         characterRepository.flush();
         return characterMapper.toResponse(entity);
     }

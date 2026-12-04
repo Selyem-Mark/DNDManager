@@ -8,7 +8,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "Characters")
@@ -50,6 +52,21 @@ public class CharacterEntity {
     private List<CharacterClassEntity> classes = new ArrayList<>();
     @OneToMany(mappedBy = "character", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SpellSlotEntity> spellSlots = new ArrayList<>();
+    @ManyToMany
+    @JoinTable(
+            name = "character_feats",
+            joinColumns = @JoinColumn(name = "character_id"),
+            inverseJoinColumns = @JoinColumn(name = "feat_id")
+    )
+    private Set<FeatEntity> feats = new LinkedHashSet<>();
+
+    @ManyToMany
+    @JoinTable(
+            name = "character_spells",
+            joinColumns = @JoinColumn(name = "character_id"),
+            inverseJoinColumns = @JoinColumn(name = "spell_id")
+    )
+    private Set<SpellEntity> spells = new LinkedHashSet<>();
     @Column(name = "currentHp")
     private Integer currentHp;
     @Column(name = "maxHp")

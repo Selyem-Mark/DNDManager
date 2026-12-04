@@ -10,7 +10,12 @@ import org.mapstruct.*;
 
 import java.util.List;
 
-@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+@Mapper(
+        componentModel = "spring",
+        uses = {FeatMapper.class, SpellMapper.class},
+        unmappedTargetPolicy = ReportingPolicy.ERROR,
+        nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE
+)
 public interface CharacterMapper {
     @Mapping(target = "user", source = "user.id")
     CharacterResponse toResponse(CharacterEntity entity);
@@ -19,12 +24,16 @@ public interface CharacterMapper {
     @Mapping(target = "user", ignore = true)
     @Mapping(target = "classes", ignore = true)
     @Mapping(target = "spellSlots", ignore = true)
+    @Mapping(target = "feats", ignore = true)
+    @Mapping(target = "spells", ignore = true)
     CharacterEntity toEntity(CharacterCreateRequest request);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "user", ignore = true)
     @Mapping(target = "classes", ignore = true)
     @Mapping(target = "spellSlots", ignore = true)
+    @Mapping(target = "feats", ignore = true)
+    @Mapping(target = "spells", ignore = true)
     void updateEntity(CharacterUpdateRequest request, @MappingTarget CharacterEntity entity);
 
     @Mapping(target = "id", ignore = true)

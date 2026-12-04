@@ -19,6 +19,8 @@ public record CharacterResponse(
         Integer currentHp,
         Integer maxHp,
         Integer ac,
-        List<SpellSlotResponse> spellSlots
+        List<SpellSlotResponse> spellSlots,
+        List<FeatResponse> feats,
+        List<SpellResponse> spells
 ) {
 }

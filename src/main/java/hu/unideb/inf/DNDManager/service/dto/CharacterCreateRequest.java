@@ -24,6 +24,8 @@ public record CharacterCreateRequest(
         Integer currentHp,
         Integer maxHp,
         Integer ac,
-        @Valid List<SpellSlotResponse> spellSlots
+        @Valid List<SpellSlotResponse> spellSlots,
+        List<Long> feats,
+        List<Long> spells
 ) {
 }
