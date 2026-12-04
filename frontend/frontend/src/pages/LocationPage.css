@@ -1,0 +1,171 @@
+.dnd-loc-oldal {
+    min-height: 100svh;
+    padding: 24px 20px 48px;
+    background:
+            radial-gradient(circle at top, rgba(180, 145, 95, 0.16), transparent 60%),
+            linear-gradient(180deg, #241d17 0%, #191410 100%);
+    color: #2b2118;
+    font-family: Georgia, "Times New Roman", serif;
+}
+
+.dnd-loc-fejlec {
+    max-width: 1120px;
+    margin: 0 auto 20px;
+    padding: 16px 20px;
+    background: linear-gradient(180deg, #efe2c6 0%, #e3d0ab 100%);
+    border: 2px solid #8c6d46;
+    border-radius: 6px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.dnd-loc-fejlec h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    letter-spacing: 0.4px;
+    color: #2f2216;
+}
+
+.dnd-loc-alcim {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.88rem;
+    color: #5d472e;
+}
+
+.dnd-loc-gombok {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.dnd-loc-gombok button {
+    padding: 7px 13px;
+    border: 1px solid #6f5332;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #f7edd7 0%, #e4cfa7 100%);
+    color: #2b1e12;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dnd-loc-gombok button:hover:not(:disabled) {
+    background: linear-gradient(180deg, #fff6e3 0%, #ecd7ae 100%);
+    box-shadow: 0 2px 6px rgba(43, 30, 18, 0.22);
+    transform: translateY(-1px);
+}
+
+.dnd-loc-gombok button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.dnd-loc-lap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 22px;
+    background:
+            repeating-linear-gradient(
+                    0deg,
+                    rgba(139, 109, 70, 0.04) 0px,
+                    rgba(139, 109, 70, 0.04) 1px,
+                    transparent 1px,
+                    transparent 28px
+            ),
+            linear-gradient(180deg, #f4e8ce 0%, #ead8b5 100%);
+    border: 2px solid #8c6d46;
+    border-radius: 6px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+}
+
+.dnd-loc-racs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 16px;
+}
+
+.dnd-loc-kartya {
+    padding: 16px;
+    background: rgba(255, 251, 242, 0.82);
+    border: 1px solid #b5976b;
+    border-left: 4px solid #8c6d46;
+    border-radius: 5px;
+    box-shadow: 0 3px 10px rgba(43, 30, 18, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.dnd-loc-kartya-cim {
+    margin: 0;
+    font-size: 1.15rem;
+    color: #2c1e12;
+}
+
+.dnd-loc-kartya-meta {
+    display: inline-block;
+    margin-top: 2px;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #6b5134;
+}
+
+.dnd-loc-kartya-leiras {
+    margin: 6px 0;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: #3b2d20;
+    flex-grow: 1;
+}
+
+.dnd-loc-kartya-ures {
+    opacity: 0.7;
+    font-size: 0.88rem;
+}
+
+.dnd-loc-kartya-gombok {
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid #cbb28b;
+}
+
+.dnd-loc-hiba,
+.dnd-loc-siker {
+    max-width: 1120px;
+    margin: 0 auto 14px;
+    padding: 10px 14px;
+    border-radius: 5px;
+    font-weight: 600;
+}
+
+.dnd-loc-hiba {
+    background: #f8d7da;
+    border: 1px solid #b84a4a;
+    color: #6e1c1c;
+}
+
+.dnd-loc-siker {
+    background: #dff0d8;
+    border: 1px solid #4f8a4b;
+    color: #234e21;
+}
+
+@media (max-width: 640px) {
+    .dnd-loc-oldal {
+        padding: 14px 12px 32px;
+    }
+
+    .dnd-loc-fejlec,
+    .dnd-loc-lap {
+        padding: 14px;
+    }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getCurrentUser } from '../api.js'
+import './CurrentCampPage.css'
 
 function kicsomagolLista(adat) {
     if (Array.isArray(adat)) return adat
@@ -7,375 +8,490 @@ function kicsomagolLista(adat) {
     return []
 }
 
+function parseOptionalInt(val) {
+    if (val === '' || val == null) return null
+    const num = Number(val)
+    return Number.isNaN(num) ? null : Math.trunc(num)
+}
+
+function getCampId(camp) {
+    return camp?.id ?? camp?.campId ?? null
+}
+
+function getLocationId(loc) {
+    return loc?.id ?? loc?.locationId ?? null
+}
+
+function getLocationLabel(loc) {
+    const id = getLocationId(loc)
+    const name = loc?.name ?? loc?.title ?? loc?.locationName ?? null
+    if (name && id != null) return `${name} (#${id})`
+    if (name) return name
+    return id != null ? `Helyszín #${id}` : 'Ismeretlen helyszín'
+}
+
+function getCampLocationId(camp) {
+    if (camp?.currentLocationId != null) return camp.currentLocationId
+    if (typeof camp?.currentLocation === 'number') return camp.currentLocation
+    if (camp?.currentLocation?.id != null) return camp.currentLocation.id
+    return ''
+}
+
+function getDmId(camp, fallbackUserId) {
+    if (fallbackUserId != null) return Number(fallbackUserId)
+    if (camp?.dmId != null) return Number(camp.dmId)
+    if (typeof camp?.dm === 'number') return camp.dm
+    if (camp?.dm?.id != null) return Number(camp.dm.id)
+    return null
+}
+
 export default function CurrentCampPage({
                                             token,
                                             campId,
+                                            onCampCreated,
+                                            onOpenCampCharacters,
+                                            onOpenCampMonsters,
+                                            onOpenCampLocations,
                                             onVissza,
                                             onKilepes,
-                                            onKampanyKarakterek,
-                                            onKampanySzornyek,
                                         }) {
+    const [activeCampId, setActiveCampId] = useState(campId !== undefined ? campId : null)
     const [currentUser, setCurrentUser] = useState(null)
     const [camp, setCamp] = useState(null)
-    const [sajatCampKarakterek, setSajatCampKarakterek] = useState([])
-    const [tolt, setTolt] = useState(false)
-    const [hiba, setHiba] = useState('')
+    const [locations, setLocations] = useState([])
 
-    const [characterName, setCharacterName] = useState('')
-    const [meghivTolt, setMeghivTolt] = useState(false)
-    const [meghivasHiba, setMeghivasHiba] = useState('')
-    const [meghivasSiker, setMeghivasSiker] = useState('')
+    const [name, setName] = useState('')
+    const [setting, setSetting] = useState('')
+    const [desc, setDesc] = useState('')
+    const [status, setStatus] = useState('')
+    const [currentLocationId, setCurrentLocationId] = useState('')
+    const [sessionNumber, setSessionNumber] = useState('')
+    const [campStart, setCampStart] = useState('')
+    const [dmNote, setDmNote] = useState('')
+
+    const [tolt, setTolt] = useState(false)
+    const [mentesFolyamatban, setMentesFolyamatban] = useState(false)
+    const [hiba, setHiba] = useState('')
+    const [siker, setSiker] = useState('')
+
+    const isNewMode = activeCampId == null
 
     function kezeliHibat(err, alapUzenet) {
         if (err?.status === 401) {
-            onKilepes()
+            onKilepes?.()
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod megtekinteni ezt a campet (403 Forbidden).')
+            setHiba('Nincs jogosultságod ehhez a művelethez')
             return
         }
         setHiba(err?.message || alapUzenet)
     }
 
-    const isDm =
-        currentUser != null &&
-        camp != null &&
-        String(currentUser.id) === String(camp.dm)
+    function uresUrlap() {
+        setCamp(null)
+        setName('')
+        setSetting('')
+        setDesc('')
+        setStatus('')
+        setCurrentLocationId('')
+        setSessionNumber('')
+        setCampStart('')
+        setDmNote('')
+    }
 
-    const isDmOrAdmin =
-        currentUser != null &&
-        camp != null &&
-        (String(currentUser.id) === String(camp.dm) || currentUser.type === 'ADMIN')
+    function kitoltMezoket(adat) {
+        const obj = adat?.camp ?? adat
+        setCamp(obj)
+        setName(obj?.name ?? '')
+        setSetting(obj?.setting ?? '')
+        setDesc(obj?.desc ?? '')
+        setStatus(obj?.status ?? '')
+        const locId = getCampLocationId(obj)
+        setCurrentLocationId(locId !== '' && locId != null ? String(locId) : '')
+        setSessionNumber(
+            obj?.sessionNumber !== undefined && obj?.sessionNumber !== null
+                ? String(obj.sessionNumber)
+                : ''
+        )
+        setCampStart(obj?.campStart ? String(obj.campStart).slice(0, 10) : '')
+        setDmNote(obj?.dmNote ?? '')
+    }
 
-    async function betoltes() {
+    async function betoltes(targetId) {
         setTolt(true)
         setHiba('')
 
-        let me = null
         try {
-            me = await getCurrentUser(token)
-            setCurrentUser(me)
-        } catch (_) {
-            // Nem kritikus, ha a fejléc user adatai nem jönnek le
-        }
+            const me = await getCurrentUser(token).catch(() => null)
+            if (me) setCurrentUser(me)
 
-        if (campId == null) {
-            setHiba('Nincs kiválasztott camp.')
-            setTolt(false)
-            return
-        }
-
-        try {
-            const res = await fetch(`/api/camps/${campId}`, {
+            const locRes = await fetch('/api/locations?page=0&size=500', {
+                method: 'GET',
                 headers: { Authorization: 'Bearer ' + token },
-            })
+            }).catch(() => null)
 
-            if (!res.ok) {
-                const bodyText = await res.text().catch(() => '')
-                const err = new Error(
-                    `Hiba a camp betöltésekor (${res.status}): ${bodyText || res.statusText}`
-                )
-                err.status = res.status
-                throw err
+            if (locRes?.status === 401) {
+                onKilepes?.()
+                return
             }
-
-            const data = await res.json()
-            setCamp(data?.camp ?? data)
-
-            // Saját karakterek betöltése ehhez a kampányhoz
-            if (me?.id != null) {
-                const [ccRes, charRes] = await Promise.all([
-                    fetch('/api/camp-characters?page=0&size=200', {
-                        headers: { Authorization: 'Bearer ' + token },
-                    }),
-                    fetch('/api/characters?page=0&size=200', {
-                        headers: { Authorization: 'Bearer ' + token },
-                    }),
-                ])
-
-                const ccData = ccRes.ok ? await ccRes.json() : []
-                const charData = charRes.ok ? await charRes.json() : []
-
-                const allLinks = kicsomagolLista(ccData)
-                const allChars = kicsomagolLista(charData)
-
-                const charMap = new Map()
-                for (const c of allChars) {
-                    if (c?.id != null) charMap.set(String(c.id), c)
-                }
-
-                const sajat = allLinks
-                    .filter((link) => {
-                        const linkCampId = link.camp ?? link.campId ?? link.camp?.id
-                        if (String(linkCampId) !== String(campId)) return false
-
-                        const charId = link.character ?? link.characterId ?? link.character?.id
-                        const charObj =
-                            (typeof link.character === 'object' && link.character) ||
-                            charMap.get(String(charId))
-
-                        const ownerId =
-                            charObj?.userId ??
-                            charObj?.user?.id ??
-                            (typeof charObj?.user === 'number' || typeof charObj?.user === 'string'
-                                ? charObj.user
-                                : null)
-
-                        return ownerId != null && String(ownerId) === String(me.id)
-                    })
-                    .map((link) => {
-                        const charId = link.character ?? link.characterId ?? link.character?.id
-                        const charObj =
-                            (typeof link.character === 'object' && link.character) ||
-                            charMap.get(String(charId))
-                        return {
-                            ...link,
-                            characterId: charId,
-                            characterName:
-                                link.characterName ?? charObj?.name ?? `Karakter #${charId}`,
-                            characterRace: charObj?.race,
-                            characterLvl: charObj?.lvl,
-                        }
-                    })
-
-                setSajatCampKarakterek(sajat)
+            if (locRes?.ok) {
+                setLocations(kicsomagolLista(await locRes.json()))
             } else {
-                setSajatCampKarakterek([])
-            }
-        } catch (err) {
-            kezeliHibat(err, 'Nem sikerült betölteni a camp adatait.')
-        } finally {
-            setTolt(false)
-        }
-    }
-
-    async function handleElfogad(link) {
-        setMeghivasHiba('')
-        setMeghivasSiker('')
-        try {
-            const res = await fetch(`/api/camp-characters/${link.id}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: 'Bearer ' + token,
-                },
-                body: JSON.stringify({
-                    camp: Number(campId),
-                    character: Number(link.characterId),
-                    status: 'ACCEPTED',
-                }),
-            })
-            if (!res.ok) {
-                const bodyText = await res.text().catch(() => '')
-                throw new Error(
-                    `Hiba a meghívó elfogadásakor (${res.status}): ${bodyText || res.statusText}`
-                )
-            }
-            setMeghivasSiker(`"${link.characterName}" meghívása elfogadva.`)
-            await betoltes()
-        } catch (err) {
-            setMeghivasHiba(err?.message || 'Nem sikerült elfogadni a meghívót.')
-        }
-    }
-
-    async function handleInviteCharacter(e) {
-        e.preventDefault()
-        setMeghivasHiba('')
-        setMeghivasSiker('')
-
-        const trimmed = characterName.trim()
-        if (!trimmed) {
-            setMeghivasHiba('Írd be a meghívandó karakter nevét.')
-            return
-        }
-
-        setMeghivTolt(true)
-        try {
-            const headers = {
-                'Content-Type': 'application/json',
-                Authorization: 'Bearer ' + token,
+                setLocations([])
             }
 
-            // 1. Karakter kikeresése név alapján
-            const searchRes = await fetch(
-                `/api/characters?name=${encodeURIComponent(trimmed)}&page=0&size=50`,
-                { headers }
-            )
-
-            if (!searchRes.ok) {
-                const bodyText = await searchRes.text().catch(() => '')
-                throw new Error(
-                    `Hiba a karakter keresésekor (${searchRes.status}): ${bodyText || searchRes.statusText}`
-                )
-            }
-
-            const searchData = await searchRes.json()
-            const list = kicsomagolLista(searchData)
-            const matched = list.find(
-                (c) => c.name && c.name.trim().toLowerCase() === trimmed.toLowerCase()
-            )
-
-            if (!matched) {
-                setMeghivasHiba(`Nem található "${trimmed}" nevű karakter.`)
+            if (targetId == null) {
+                uresUrlap()
                 return
             }
 
-            // 2. Meghívó létrehozása a kapcsolótáblán ("PENDING" státusszal)
-            const inviteRes = await fetch('/api/camp-characters', {
-                method: 'POST',
-                headers,
-                body: JSON.stringify({
-                    camp: Number(campId),
-                    character: matched.id,
-                    status: 'PENDING',
-                }),
+            const res = await fetch(`/api/camps/${targetId}`, {
+                method: 'GET',
+                headers: { Authorization: 'Bearer ' + token },
             })
 
-            if (!inviteRes.ok) {
-                const bodyText = await inviteRes.text().catch(() => '')
-                throw new Error(
-                    `Hiba a meghívó küldésekor (${inviteRes.status}): ${bodyText || inviteRes.statusText}`
-                )
+            if (res.status === 401) {
+                onKilepes?.()
+                return
             }
 
-            setMeghivasSiker(`Meghívó elküldve "${matched.name}" karakternek (PENDING).`)
-            setCharacterName('')
-            await betoltes()
+            if (res.ok) {
+                const data = await res.json()
+                kitoltMezoket(data)
+                return
+            }
+
+            const listRes = await fetch('/api/camps', {
+                method: 'GET',
+                headers: { Authorization: 'Bearer ' + token },
+            })
+            if (listRes.ok) {
+                const allCamps = kicsomagolLista(await listRes.json())
+                const found = allCamps.find((c) => String(getCampId(c)) === String(targetId))
+                if (found) {
+                    kitoltMezoket(found)
+                    return
+                }
+            }
+
+            const err = new Error(
+                `Hiba a kampány betöltésekor`
+            )
+            err.status = res.status
+            throw err
         } catch (err) {
-            setMeghivasHiba(err?.message || 'Nem sikerült elküldeni a meghívót.')
+            kezeliHibat(err, 'Nem sikerült betölteni a kampány adatait.')
         } finally {
-            setMeghivTolt(false)
+            setTolt(false)
         }
     }
 
     useEffect(() => {
-        betoltes()
-        setCharacterName('')
-        setMeghivasHiba('')
-        setMeghivasSiker('')
+        const nextId = campId !== undefined ? campId : null
+        setActiveCampId(nextId)
+        setSiker('')
+        betoltes(nextId)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, campId])
 
+    async function handleSave(e) {
+        e.preventDefault()
+        setHiba('')
+        setSiker('')
+
+        const trimmedName = name.trim()
+        if (!trimmedName) {
+            setHiba('Add meg a kampány nevét.')
+            return
+        }
+
+        const resolvedDm = getDmId(camp, currentUser?.id)
+        if (resolvedDm == null) {
+            setHiba('Nem sikerült azonosítani a DM-et (bejelentkezett felhasználó).')
+            return
+        }
+
+        const payload = {
+            name: trimmedName,
+            setting: setting.trim() || null,
+            desc: desc.trim() || null,
+            status: status.trim() || null,
+            currentLocation: parseOptionalInt(currentLocationId),
+            sessionNumber: parseOptionalInt(sessionNumber),
+            campStart: campStart.trim() ? campStart.trim() : null,
+            dm: resolvedDm,
+            dmNote: dmNote.trim() || null,
+        }
+
+        setMentesFolyamatban(true)
+        try {
+            if (isNewMode) {
+                const res = await fetch('/api/camps', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: 'Bearer ' + token,
+                    },
+                    body: JSON.stringify(payload),
+                })
+
+                if (res.status === 401) {
+                    onKilepes?.()
+                    return
+                }
+
+                if (!res.ok) {
+                    const err = new Error(
+                        `Hiba létrehozáskor`
+                    )
+                    err.status = res.status
+                    throw err
+                }
+
+                const createdData = await res.json().catch(() => null)
+                const createdObj = createdData?.camp ?? createdData
+                const createdId = getCampId(createdObj)
+
+                if (createdId != null) {
+                    setActiveCampId(createdId)
+                    onCampCreated?.(createdId, createdObj)
+                    setSiker('Új kampány létrehozva.')
+                    await betoltes(createdId)
+                } else {
+                    setSiker('Új kampány létrehozva.')
+                }
+            } else {
+                const res = await fetch(`/api/camps/${activeCampId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: 'Bearer ' + token,
+                    },
+                    body: JSON.stringify(payload),
+                })
+
+                if (res.status === 401) {
+                    onKilepes?.()
+                    return
+                }
+
+                if (!res.ok) {
+                    const err = new Error(
+                        `Hiba a módosításkor`
+                    )
+                    err.status = res.status
+                    throw err
+                }
+
+                setSiker('Kampány módosításai elmentve.')
+                await betoltes(activeCampId)
+            }
+        } catch (err) {
+            kezeliHibat(err, 'Nem sikerült menteni a kampányt.')
+        } finally {
+            setMentesFolyamatban(false)
+        }
+    }
+
+    const hasCurrentLocationInList =
+        currentLocationId !== '' &&
+        locations.some((loc) => String(getLocationId(loc)) === String(currentLocationId))
+
     return (
-        <div className="oldal">
-            <div className="kartya">
-                <h1>{camp?.name ? camp.name : `Camp #${campId ?? ''}`}</h1>
-                {currentUser && (
-                    <p>
-                        Bejelentkezve: <strong>{currentUser.username}</strong> (#{currentUser.id} –{' '}
-                        {currentUser.type})
-                    </p>
-                )}
-                <div className="gombok">
-                    {isDmOrAdmin && typeof onKampanyKarakterek === 'function' && (
-                        <button type="button" onClick={() => onKampanyKarakterek(campId)}>
-                            Kampánykarakterek
+        <div className="dnd-camp-oldal">
+            <div className="dnd-camp-fejlec-sav">
+                <div>
+                    <h1>
+                        {isNewMode
+                            ? 'Új kampány'
+                            : camp?.name
+                                ? `${camp.name} – Módosítás`
+                                : 'Kampány módosítása'}
+                    </h1>
+                    {currentUser && (
+                        <span>
+                            DM: <strong>{currentUser.username}</strong> (ID: {currentUser.id}
+                            {currentUser.type ? `, típus: ${currentUser.type}` : ''})
+                        </span>
+                    )}
+                </div>
+                <div className="dnd-camp-gombok">
+                    {onVissza && (
+                        <button type="button" onClick={onVissza}>
+                            Vissza a kampányokhoz
                         </button>
                     )}
-                    {isDm && typeof onKampanySzornyek === 'function' && (
-                        <button type="button" onClick={() => onKampanySzornyek(campId)}>
-                            Kampányszörnyek
-                        </button>
-                    )}
-                    <button type="button" onClick={onVissza}>
-                        Vissza a campekhez
-                    </button>
                     <button type="button" onClick={onKilepes}>
                         Kilépés
                     </button>
                 </div>
             </div>
 
-            {hiba && <p className="hiba">{hiba}</p>}
+            {hiba && <p className="dnd-camp-hiba">{hiba}</p>}
+            {siker && <p className="dnd-camp-siker">{siker}</p>}
 
             {tolt ? (
-                <p className="kartya">Camp betöltése...</p>
-            ) : camp ? (
-                <>
-                    <div className="kartya">
-                        <h2>Részletek</h2>
-                        <p>
-                            <strong>DM ID:</strong> {camp.dm ?? '-'}
-                        </p>
-                        <p>
-                            <strong>Session:</strong> {camp.sessionNumber ?? 0}
-                        </p>
-                        <p>
-                            <strong>Helyszín:</strong> {camp.currentLocation || '-'}
-                        </p>
-                        <p>
-                            <strong>Környezet (setting):</strong> {camp.setting || '-'}
-                        </p>
-                        <p>
-                            <strong>Státusz:</strong> {camp.status || '-'}
-                        </p>
-                        <p>
-                            <strong>Kezdés:</strong> {camp.campStart || '-'}
-                        </p>
-                        <p>
-                            <strong>Leírás:</strong> {camp.desc || '-'}
-                        </p>
-                        {isDmOrAdmin && (
-                            <p>
-                                <strong>DM jegyzet:</strong> {camp.dmNote || '-'}
-                            </p>
-                        )}
-                        {isDmOrAdmin && (
-                            <form onSubmit={handleInviteCharacter} className="urlap">
-                                <label htmlFor="inviteCharacterInput">
-                                    Karakter meghívása (név alapján)
-                                </label>
+                <p className="dnd-camp-lap">Kampány betöltése...</p>
+            ) : !isNewMode && !camp ? (
+                <p className="dnd-camp-lap">A kiválasztott kampány nem található.</p>
+            ) : (
+                <form className="dnd-camp-lap" onSubmit={handleSave}>
+                    <div className="dnd-camp-top">
+                        <div className="dnd-camp-nev-doboz">
+                            <input
+                                type="text"
+                                maxLength={100}
+                                className="dnd-camp-input"
+                                style={{ fontSize: '1.15rem', fontWeight: 700 }}
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                required
+                            />
+                            <span className="dnd-camp-felirat">KAMPÁNY NÉV *</span>
+                        </div>
+
+                        <div className="dnd-camp-meta-racs">
+                            <div className="dnd-camp-meta-mezo">
+                                <span className="dnd-camp-felirat">STÁTUSZ</span>
                                 <input
-                                    id="inviteCharacterInput"
                                     type="text"
-                                    value={characterName}
-                                    onChange={(e) => setCharacterName(e.target.value)}
-                                    placeholder="Add meg a karakter nevét..."
-                                    disabled={meghivTolt}
+                                    maxLength={100}
+                                    className="dnd-camp-input"
+                                    value={status}
+                                    onChange={(e) => setStatus(e.target.value)}
                                 />
-                                <button type="submit" disabled={meghivTolt}>
-                                    {meghivTolt ? 'Meghívás...' : 'Invite Character'}
-                                </button>
-                            </form>
-                        )}
+                            </div>
 
-                        {meghivasHiba && <p className="hiba">{meghivasHiba}</p>}
-                        {meghivasSiker && <p>{meghivasSiker}</p>}
+                            <div className="dnd-camp-meta-mezo">
+                                <span className="dnd-camp-felirat">ALKALOM (SESSION #)</span>
+                                <input
+                                    type="number"
+                                    className="dnd-camp-input"
+                                    value={sessionNumber}
+                                    onChange={(e) => setSessionNumber(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="dnd-camp-meta-mezo">
+                                <span className="dnd-camp-felirat">KEZDÉS DÁTUMA</span>
+                                <input
+                                    type="date"
+                                    className="dnd-camp-input"
+                                    value={campStart}
+                                    onChange={(e) => setCampStart(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="dnd-camp-meta-mezo">
+                                <span className="dnd-camp-felirat">JELENLEGI HELYSZÍN</span>
+                                <select
+                                    className="dnd-camp-select"
+                                    value={currentLocationId}
+                                    onChange={(e) => setCurrentLocationId(e.target.value)}
+                                >
+                                    <option value="">-- Nincs kiválasztva --</option>
+                                    {!hasCurrentLocationInList && currentLocationId !== '' && (
+                                        <option value={currentLocationId}>
+                                            Jelenlegi helyszín (#{currentLocationId})
+                                        </option>
+                                    )}
+                                    {locations.map((loc, idx) => {
+                                        const locId = getLocationId(loc)
+                                        if (locId == null) return null
+                                        return (
+                                            <option key={locId ?? idx} value={String(locId)}>
+                                                {getLocationLabel(loc)}
+                                            </option>
+                                        )
+                                    })}
+                                </select>
+                            </div>
+                        </div>
                     </div>
 
-                    <div className="kartya">
-                        <h2>Saját karaktereim ebben a campben</h2>
-                        {sajatCampKarakterek.length === 0 ? (
-                            <p>Ehhez a camphez még nincs saját karaktered rendelve vagy meghívva.</p>
-                        ) : (
-                            <ul>
-                                {sajatCampKarakterek.map((item) => (
-                                    <li key={item.id}>
-                                        <strong>{item.characterName}</strong>
-                                        {item.characterRace || item.characterLvl
-                                            ? ` (${item.characterRace ?? ''}${
-                                                item.characterRace && item.characterLvl ? ', ' : ''
-                                            }${item.characterLvl ? `Szint ${item.characterLvl}` : ''})`
-                                            : ''}{' '}
-                                        — Állapot: <strong>{item.status || 'UNKNOWN'}</strong>
-                                        {item.status === 'PENDING' && (
-                                            <>
-                                                {' '}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleElfogad(item)}
-                                                >
-                                                    Meghívás elfogadása
-                                                </button>
-                                            </>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
+                    <div className="dnd-camp-fo-racs">
+                        <div className="dnd-camp-oszlop">
+                            <div className="dnd-camp-blokk">
+                                <span className="dnd-camp-felirat">HELYSZÍN / VILÁG (SETTING)</span>
+                                <div className="dnd-camp-mezo-sor">
+                                    <input
+                                        type="text"
+                                        maxLength={300}
+                                        className="dnd-camp-input"
+                                        value={setting}
+                                        onChange={(e) => setSetting(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="dnd-camp-blokk">
+                                <h2 className="dnd-camp-blokk-cim">DM JEGYZET</h2>
+                                <textarea
+                                    maxLength={2000}
+                                    className="dnd-camp-textarea"
+                                    value={dmNote}
+                                    onChange={(e) => setDmNote(e.target.value)}
+                                />
+                                <span className="dnd-camp-lab">TITKOS DM JEGYZETEK ÉS FELJEGYZÉSEK</span>
+                            </div>
+                        </div>
+
+                        <div className="dnd-camp-oszlop">
+                            <div className="dnd-camp-blokk">
+                                <h2 className="dnd-camp-blokk-cim">KAMPÁNY ELEMEI</h2>
+                                <div className="dnd-camp-aloldal-gombok">
+                                    <button
+                                        type="button"
+                                        className="dnd-camp-aloldal-gomb"
+                                        disabled={isNewMode || !onOpenCampCharacters}
+                                        onClick={() => onOpenCampCharacters?.(activeCampId)}
+                                    >
+                                        Karakterek kezelése
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="dnd-camp-aloldal-gomb"
+                                        disabled={isNewMode || !onOpenCampMonsters}
+                                        onClick={() => onOpenCampMonsters?.(activeCampId)}
+                                    >
+                                        Szörnyek kezelése
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="dnd-camp-aloldal-gomb"
+                                        disabled={isNewMode || !onOpenCampLocations}
+                                        onClick={() => onOpenCampLocations?.(activeCampId)}
+                                    >
+                                        Helyszínek kezelése
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="dnd-camp-blokk">
+                                <h2 className="dnd-camp-blokk-cim">KAMPÁNY LEÍRÁS</h2>
+                                <textarea
+                                    maxLength={2000}
+                                    className="dnd-camp-textarea"
+                                    value={desc}
+                                    onChange={(e) => setDesc(e.target.value)}
+                                />
+                                <span className="dnd-camp-lab">JEGYZETEK, TÖRTÉNET ÉS CÉLOK</span>
+                            </div>
+                        </div>
                     </div>
-                </>
-            ) : null}
+
+                    <div className="dnd-camp-mentes-sor">
+                        <button type="submit" disabled={mentesFolyamatban || tolt}>
+                            {mentesFolyamatban
+                                ? 'Mentés...'
+                                : isNewMode
+                                    ? 'Létrehozás'
+                                    : 'Módosítások mentése'}
+                        </button>
+                    </div>
+                </form>
+            )}
         </div>
     )
 }

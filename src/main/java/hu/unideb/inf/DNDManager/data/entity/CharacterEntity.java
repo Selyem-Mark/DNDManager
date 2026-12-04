@@ -48,6 +48,8 @@ public class CharacterEntity {
     private String desc;
     @OneToMany(mappedBy = "character", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CharacterClassEntity> classes = new ArrayList<>();
+    @OneToMany(mappedBy = "character", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<SpellSlotEntity> spellSlots = new ArrayList<>();
     @Column(name = "currentHp")
     private Integer currentHp;
     @Column(name = "maxHp")

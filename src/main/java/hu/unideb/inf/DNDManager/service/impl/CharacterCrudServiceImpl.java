@@ -1,6 +1,7 @@
 package hu.unideb.inf.DNDManager.service.impl;
 
 import hu.unideb.inf.DNDManager.data.entity.CharacterEntity;
+import hu.unideb.inf.DNDManager.data.entity.SpellSlotEntity;
 import hu.unideb.inf.DNDManager.data.entity.UserEntity;
 import hu.unideb.inf.DNDManager.data.repository.CharacterRepository;
 import hu.unideb.inf.DNDManager.data.repository.UserRepository;
@@ -8,6 +9,7 @@ import hu.unideb.inf.DNDManager.service.CharacterCrudService;
 import hu.unideb.inf.DNDManager.service.dto.CharacterCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.CharacterResponse;
 import hu.unideb.inf.DNDManager.service.dto.CharacterUpdateRequest;
+import hu.unideb.inf.DNDManager.service.dto.SpellSlotResponse;
 import hu.unideb.inf.DNDManager.service.exeption.BadRequestException;
 import hu.unideb.inf.DNDManager.service.exeption.ResourceNotFoundException;
 import hu.unideb.inf.DNDManager.service.mapper.CharacterMapper;
@@ -19,6 +21,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -40,6 +43,29 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
     private CharacterEntity findEntityById(Long id) {
         return characterRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Character not found"));
+    }private void syncSpellSlots(CharacterEntity entity, List<SpellSlotResponse> incomingSlots) {
+        entity.getSpellSlots().clear();
+        if (incomingSlots == null || incomingSlots.isEmpty()) {
+            return;
+        }
+
+        for (SpellSlotResponse dto : incomingSlots) {
+            if (dto == null || dto.max() == null || dto.max() <= 0) {
+                continue;
+            }
+
+            int used = dto.used() == null
+                    ? 0
+                    : Math.max(0, Math.min(dto.used(), dto.max()));
+
+            SpellSlotEntity slotEntity = new SpellSlotEntity();
+            slotEntity.setCharacter(entity);
+            slotEntity.setLevel(dto.level());
+            slotEntity.setMax(dto.max());
+            slotEntity.setUsed(used);
+
+            entity.getSpellSlots().add(slotEntity);
+        }
     }
 
     @Override
@@ -50,6 +76,7 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
             entity.setLvl(1);
         }
         entity.setUser(resolveUser(request.user()));
+        syncSpellSlots(entity, request.spellSlots());
         return characterMapper.toResponse(characterRepository.save(entity));
     }
 
@@ -62,6 +89,7 @@ public class CharacterCrudServiceImpl implements CharacterCrudService {
             entity.setLvl(request.lvl());
         }
         entity.setUser(resolveUser(request.user()));
+        syncSpellSlots(entity, request.spellSlots());
         characterRepository.flush();
         return characterMapper.toResponse(entity);
     }

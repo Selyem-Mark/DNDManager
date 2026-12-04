@@ -1,0 +1,298 @@
+.dnd-lap-oldal {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 16px;
+    color: #141414;
+    font-family: 'Georgia', 'Times New Roman', serif;
+}
+
+.dnd-lap-fejlec-sav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border: 2px solid #1c1c1c;
+    border-radius: 8px;
+    background: #ffffff;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+}
+
+.dnd-lap-fejlec-sav h1 {
+    margin: 0;
+    font-size: 1.4rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.dnd-lap-gombok {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Klasszikus 3 hasábos D&D karakterlap rács */
+.dnd-karakterlap {
+    border: 2px solid #1c1c1c;
+    border-radius: 10px;
+    background: #ffffff;
+    padding: 14px;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.dnd-lap-top {
+    display: grid;
+    grid-template-columns: 1.15fr 1.55fr;
+    gap: 12px;
+    align-items: stretch;
+    border-bottom: 2px solid #1c1c1c;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+}
+
+.dnd-nev-doboz {
+    border: 2px solid #1c1c1c;
+    border-radius: 8px;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 76px;
+}
+
+.dnd-meta-racs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    border: 2px solid #1c1c1c;
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+.dnd-meta-mezo {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-bottom: 1px solid #444;
+    padding-bottom: 4px;
+}
+
+.dnd-fo-racs {
+    display: grid;
+    grid-template-columns: 165px 1.25fr 1.15fr;
+    gap: 14px;
+    align-items: start;
+}
+
+/* Bal oszlop: 6 főtulajdonság kocka */
+.dnd-tulajdonsag-oszlop {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #e6e7e9;
+    border: 1.5px solid #1c1c1c;
+    border-radius: 10px;
+    padding: 10px 8px;
+}
+
+.dnd-kocka {
+    border: 2px solid #1c1c1c;
+    border-radius: 10px;
+    background: #ffffff;
+    padding: 8px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 92px;
+    text-align: center;
+}
+
+.dnd-kocka-kicsi {
+    min-height: 76px;
+    padding: 6px 8px;
+}
+
+.dnd-felirat {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #222;
+    user-select: none;
+}
+
+/* Láthatatlan beviteli mezők: csak fókuszban villog a kurzor */
+.dnd-lap-input,
+.dnd-lap-textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    color: #111;
+    caret-color: #111;
+    font-family: inherit;
+    font-size: 0.95rem;
+    padding: 2px 4px;
+}
+
+.dnd-lap-input:focus,
+.dnd-lap-textarea:focus {
+    background: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    caret-color: #111;
+}
+
+.dnd-kocka-input {
+    width: 100%;
+    text-align: center;
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 6px 2px;
+}
+
+/* Számláló nyilak elrejtése a tiszta kocka miatt */
+.dnd-kocka-input::-webkit-outer-spin-button,
+.dnd-kocka-input::-webkit-inner-spin-button,
+.dnd-lap-input[type='number']::-webkit-outer-spin-button,
+.dnd-lap-input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.dnd-kocka-input[type='number'],
+.dnd-lap-input[type='number'] {
+    -moz-appearance: textfield;
+}
+
+.dnd-lap-textarea {
+    resize: vertical;
+    min-height: 90px;
+    line-height: 1.4;
+}
+
+/* Középső oszlop blokkok */
+.dnd-kozep-oszlop,
+.dnd-jobb-oszlop {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.dnd-harci-sor {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.dnd-keretes-blokk {
+    border: 2px solid #1c1c1c;
+    border-radius: 10px;
+    background: #ffffff;
+    padding: 10px 12px;
+}
+
+.dnd-blokk-cim {
+    margin: 0 0 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: black;
+    text-align: center;
+    border-bottom: 1px solid #999;
+    padding-bottom: 4px;
+}
+
+.dnd-kaszt-sor {
+    display: grid;
+    grid-template-columns: 1fr 78px auto;
+    gap: 8px;
+    align-items: center;
+    border-bottom: 1px solid #444;
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+}
+
+.dnd-kaszt-lista {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.dnd-kaszt-elem {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px dashed #888;
+    padding-bottom: 4px;
+    font-size: 0.92rem;
+}
+
+.dnd-lap-lab {
+    display: block;
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-top: 6px;
+    color: #222;
+}
+
+.dnd-mentes-sor {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 2px solid #1c1c1c;
+}
+
+.dnd-karakter-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+}
+
+.dnd-karakter-kartya {
+    border: 2px solid #1c1c1c;
+    border-radius: 10px;
+    background: #ffffff;
+    padding: 12px 14px;
+}
+
+.dnd-karakter-kartya h3 {
+    margin: 0 0 8px;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 4px;
+}
+
+.dnd-hiba {
+    border: 1.5px solid #991b1b;
+    background: #fef2f2;
+    color: #991b1b;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+}
+
+@media (max-width: 900px) {
+    .dnd-lap-top,
+    .dnd-fo-racs {
+        grid-template-columns: 1fr;
+    }
+
+    .dnd-meta-racs {
+        grid-template-columns: 1fr;
+    }
+}

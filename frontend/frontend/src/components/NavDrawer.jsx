@@ -112,10 +112,18 @@ export default function NavDrawer({
 
                 <button
                     type="button"
+                    onClick={() => ugras('locations')}
+                    disabled={currentView === 'locations'}
+                >
+                    Helyszínek
+                </button>
+
+                <button
+                    type="button"
                     onClick={() => ugras('camp')}
                     disabled={currentView === 'camp'}
                 >
-                    Kampányok (Camp)
+                    Kampányok
                 </button>
 
                 {campId != null && (
@@ -150,6 +158,16 @@ export default function NavDrawer({
                                 disabled={currentView === 'camp-monsters'}
                             >
                                 Kampányszörnyek
+                            </button>
+                        )}
+
+                        {isDmOrAdmin && (
+                            <button
+                                type="button"
+                                onClick={() => ugras('camp-locations', { campId })}
+                                disabled={currentView === 'camp-locations'}
+                            >
+                                Kampányhelyszínek
                             </button>
                         )}
                     </>

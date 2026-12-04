@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getCurrentUser } from '../api.js'
+import './CharacterPage.css'
 
 function kicsomagolLista(adat) {
     if (Array.isArray(adat)) return adat
@@ -11,17 +12,22 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
     const [currentUser, setCurrentUser] = useState(null)
     const [camp, setCamp] = useState(null)
     const [campKarakterek, setCampKarakterek] = useState([])
+    const [elerhetoKarakterek, setElerhetoKarakterek] = useState([])
+
+    const [kivalasztottCharId, setKivalasztottCharId] = useState('')
+    const [meghivasFolyamatban, setMeghivasFolyamatban] = useState(false)
+
     const [tolt, setTolt] = useState(false)
     const [hiba, setHiba] = useState('')
     const [uzenet, setUzenet] = useState('')
 
     function kezeliHibat(err, alapUzenet) {
         if (err?.status === 401) {
-            onKilepes()
+            onKilepes?.()
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod megtekinteni a camp karaktereit (403 Forbidden).')
+            setHiba('Nincs jogosultságod ehhez a művelethez')
             return
         }
         setHiba(err?.message || alapUzenet)
@@ -54,18 +60,16 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
             ])
 
             if (!campRes.ok) {
-                const bodyText = await campRes.text().catch(() => '')
                 const err = new Error(
-                    `Hiba a camp betöltésekor (${campRes.status}): ${bodyText || campRes.statusText}`
+                    `Hiba a camp betöltésekor`
                 )
                 err.status = campRes.status
                 throw err
             }
 
             if (!ccRes.ok) {
-                const bodyText = await ccRes.text().catch(() => '')
                 const err = new Error(
-                    `Hiba a kampánykarakterek betöltésekor (${ccRes.status}): ${bodyText || ccRes.statusText}`
+                    `Hiba a kampánykarakterek betöltésekor`
                 )
                 err.status = ccRes.status
                 throw err
@@ -101,7 +105,7 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
 
                     return {
                         id: link.id,
-                        status: link.status || 'UNKNOWN',
+                        status: link.status || 'INVITED',
                         joined: link.joined || null,
                         characterId: charId,
                         name: link.characterName ?? charObj.name ?? `Karakter #${charId}`,
@@ -112,7 +116,9 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
                         ac: charObj.ac ?? '-',
                         ownerId:
                             charObj.userId ??
+                            charObj.ownerId ??
                             charObj.user?.id ??
+                            charObj.owner?.id ??
                             (typeof charObj.user === 'number' || typeof charObj.user === 'string'
                                 ? charObj.user
                                 : null),
@@ -120,10 +126,76 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
                 })
 
             setCampKarakterek(szurt)
+
+            const marBenneVanIds = new Set(
+                szurt
+                    .map((item) => item.characterId)
+                    .filter((id) => id != null)
+                    .map((id) => String(id))
+            )
+
+            const szabadKarakterek = allChars.filter(
+                (c) => c?.id != null && !marBenneVanIds.has(String(c.id))
+            )
+            setElerhetoKarakterek(szabadKarakterek)
         } catch (err) {
             kezeliHibat(err, 'Nem sikerült betölteni a kampány karaktereit.')
         } finally {
             setTolt(false)
+        }
+    }
+
+    async function meghivKaraktert(e) {
+        e.preventDefault()
+        setHiba('')
+        setUzenet('')
+
+        if (campId == null) {
+            setHiba('Nincs kiválasztott camp.')
+            return
+        }
+        if (!kivalasztottCharId) {
+            setHiba('Válassz ki egy karaktert a meghíváshoz.')
+            return
+        }
+
+        const payload = {
+            camp: Number(campId),
+            character: Number(kivalasztottCharId),
+            status: 'INVITED',
+        }
+
+        setMeghivasFolyamatban(true)
+        try {
+            const res = await fetch('/api/camp-characters', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: 'Bearer ' + token,
+                },
+                body: JSON.stringify(payload),
+            })
+
+            if (!res.ok) {
+                const err = new Error(
+                    `Hiba a karakter meghívásakor`
+                )
+                err.status = res.status
+                throw err
+            }
+
+            const kivalasztottObj = elerhetoKarakterek.find(
+                (c) => String(c.id) === String(kivalasztottCharId)
+            )
+            setUzenet(
+                `"${kivalasztottObj?.name ?? `Karakter #${kivalasztottCharId}`}" meghívva a campbe.`
+            )
+            setKivalasztottCharId('')
+            await betoltes()
+        } catch (err) {
+            kezeliHibat(err, 'Nem sikerült meghívni a karaktert.')
+        } finally {
+            setMeghivasFolyamatban(false)
         }
     }
 
@@ -137,24 +209,25 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
             })
 
             if (!res.ok) {
-                const bodyText = await res.text().catch(() => '')
                 const err = new Error(
-                    `Hiba az eltávolításkor (${res.status}): ${bodyText || res.statusText}`
+                    `Hiba az eltávolításkor`
                 )
                 err.status = res.status
                 throw err
             }
 
             setUzenet(`"${charName}" eltávolítva a campből.`)
-            setCampKarakterek((elozo) => elozo.filter((item) => item.id !== linkId))
+            await betoltes()
         } catch (err) {
             kezeliHibat(err, 'Nem sikerült eltávolítani a karaktert.')
         }
     }
 
     useEffect(() => {
-        betoltes()
+        setKivalasztottCharId('')
         setUzenet('')
+        betoltes()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, campId])
 
     return (
@@ -181,6 +254,37 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
 
             {hiba && <p className="hiba">{hiba}</p>}
             {uzenet && <p>{uzenet}</p>}
+
+            <div className="kartya">
+                <h2>Karakter meghívása a campbe</h2>
+                <form onSubmit={meghivKaraktert} className="urlap">
+                    <div>
+                        <label htmlFor="inviteCharacterSelect">Karakter kiválasztása</label>
+                        <select
+                            id="inviteCharacterSelect"
+                            value={kivalasztottCharId}
+                            onChange={(e) => setKivalasztottCharId(e.target.value)}
+                            disabled={meghivasFolyamatban || tolt}
+                        >
+                            <option value="">-- Válassz karaktert --</option>
+                            {elerhetoKarakterek.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                    {c.name} ({c.race || 'ismeretlen faj'}, {c.lvl ?? 1} lvl)
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="gombok">
+                        <button
+                            type="submit"
+                            disabled={meghivasFolyamatban || tolt || !kivalasztottCharId}
+                        >
+                            {meghivasFolyamatban ? 'Meghívás...' : 'Karakter meghívása'}
+                        </button>
+                    </div>
+                </form>
+            </div>
 
             {tolt ? (
                 <p className="kartya">Karakterek betöltése...</p>

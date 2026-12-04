@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
-    createCharacter,
     deleteCharacterById,
     getCharacters,
     getCurrentUser,
 } from '../api.js'
+import './CharacterPage.css'
 
 function kicsomagolLista(adat) {
     if (Array.isArray(adat)) return adat
@@ -12,27 +12,53 @@ function kicsomagolLista(adat) {
     return []
 }
 
-export default function CharactersPage({ token, onKilepes, onVissza }) {
+function getCharacterId(karakter) {
+    return karakter?.id ?? karakter?.characterId ?? null
+}
+
+function getOwnerId(karakter) {
+    if (karakter?.userId != null) return Number(karakter.userId)
+    if (karakter?.ownerId != null) return Number(karakter.ownerId)
+    if (karakter?.user?.id != null) return Number(karakter.user.id)
+    if (karakter?.owner?.id != null) return Number(karakter.owner.id)
+    if (typeof karakter?.user === 'number' || typeof karakter?.user === 'string') {
+        return Number(karakter.user)
+    }
+    if (typeof karakter?.owner === 'number' || typeof karakter?.owner === 'string') {
+        return Number(karakter.owner)
+    }
+    return null
+}
+
+function sajatKarakterE(karakter, currentUserId) {
+    if (currentUserId == null) return false
+    const ownerId = getOwnerId(karakter)
+    if (ownerId == null || Number.isNaN(ownerId)) return false
+    return String(ownerId) === String(currentUserId)
+}
+
+export default function CharactersPage({
+                                           token,
+                                           onKilepes,
+                                           onVissza,
+                                           onSelectCharacter,
+                                           onKarakterKivalasztas,
+                                           onNewCharacter,
+                                       }) {
     const [currentUser, setCurrentUser] = useState(null)
     const [characters, setCharacters] = useState([])
-
-    const [name, setName] = useState('')
-    const [race, setRace] = useState('')
-    const [lvl, setLvl] = useState(1)
-    const [maxHp, setMaxHp] = useState(10)
-    const [ac, setAc] = useState(10)
-
     const [tolt, setTolt] = useState(false)
-    const [mentesFolyamatban, setMentesFolyamatban] = useState(false)
     const [hiba, setHiba] = useState('')
+
+    const valasztoKezelo = onSelectCharacter ?? onKarakterKivalasztas
 
     function kezeliAuthVagyHiba(err, alapertelmezettUzenet) {
         if (err?.status === 401) {
-            onKilepes()
+            onKilepes?.()
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez (403 Forbidden).')
+            setHiba('Nincs jogosultságod ehhez a művelethez')
             return
         }
         setHiba(err?.message || alapertelmezettUzenet)
@@ -47,7 +73,8 @@ export default function CharactersPage({ token, onKilepes, onVissza }) {
                 getCharacters(token),
             ])
             setCurrentUser(me)
-            setCharacters(kicsomagolLista(list))
+            const osszes = kicsomagolLista(list)
+            setCharacters(osszes.filter((karakter) => sajatKarakterE(karakter, me?.id)))
         } catch (err) {
             kezeliAuthVagyHiba(err, 'Nem sikerült betölteni az adatokat.')
         } finally {
@@ -57,58 +84,35 @@ export default function CharactersPage({ token, onKilepes, onVissza }) {
 
     useEffect(() => {
         adatokBetoltese()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token])
 
-    async function karakterLetrehozas(e) {
-        e.preventDefault()
-        setHiba('')
-
-        if (!currentUser?.id) {
-            setHiba('Nem sikerült azonosítani a bejelentkezett felhasználót.')
-            return
-        }
-
-        const parsedMaxHp = Number(maxHp)
-        const payload = {
-            name: name.trim(),
-            race: race.trim(),
-            lvl: Number(lvl),
-            currentHp: parsedMaxHp,
-            maxHp: parsedMaxHp,
-            ac: Number(ac),
-            user: currentUser.id,
-        }
-
-        setMentesFolyamatban(true)
-        try {
-            const ujKarakter = await createCharacter(token, payload)
-            setName('')
-            setRace('')
-            setLvl(1)
-            setMaxHp(10)
-            setAc(10)
-
-            const kimenet = ujKarakter?.character ?? ujKarakter
-            if (kimenet && kimenet.id != null) {
-                setCharacters((elozo) => [...elozo, kimenet])
-            } else {
-                await adatokBetoltese()
-            }
-        } catch (err) {
-            kezeliAuthVagyHiba(err, 'Nem sikerült létrehozni a karaktert.')
-        } finally {
-            setMentesFolyamatban(false)
-        }
-    }
-
-    async function karakterTorles(id) {
+    async function karakterTorles(e, id) {
+        e.stopPropagation()
+        if (id == null) return
         setHiba('')
         try {
             await deleteCharacterById(token, id)
-            setCharacters((elozo) => elozo.filter((karakter) => karakter.id !== id))
+            setCharacters((elozo) =>
+                elozo.filter((karakter) => getCharacterId(karakter) !== id)
+            )
         } catch (err) {
             kezeliAuthVagyHiba(err, 'Nem sikerült törölni a karaktert.')
         }
+    }
+
+    function handleModositas(e, karakter) {
+        e?.stopPropagation()
+        const id = getCharacterId(karakter)
+        valasztoKezelo?.(id, karakter)
+    }
+
+    function handleNewCharacterClick() {
+        if (typeof onNewCharacter === 'function') {
+            onNewCharacter()
+            return
+        }
+        valasztoKezelo?.(null, null)
     }
 
     return (
@@ -121,72 +125,20 @@ export default function CharactersPage({ token, onKilepes, onVissza }) {
                         {currentUser.type ? `, típus: ${currentUser.type}` : ''})
                     </p>
                 )}
-                <button type="button" onClick={onKilepes}>
-                    Kilépés
-                </button>
+                <div className="gombok">
+                    <button type="button" onClick={handleNewCharacterClick}>
+                        New karakter
+                    </button>
+                    {onVissza && (
+                        <button type="button" onClick={onVissza}>
+                            Vissza
+                        </button>
+                    )}
+                    <button type="button" onClick={onKilepes}>
+                        Kilépés
+                    </button>
+                </div>
             </div>
-
-            <form className="kartya" onSubmit={karakterLetrehozas}>
-                <h2>Új karakter létrehozása</h2>
-
-                <label>
-                    Név
-                    <input
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                    />
-                </label>
-
-                <label>
-                    Faj
-                    <input
-                        value={race}
-                        onChange={(e) => setRace(e.target.value)}
-                        required
-                    />
-                </label>
-
-                <label>
-                    Szint
-                    <input
-                        type="number"
-                        min="1"
-                        value={lvl}
-                        onChange={(e) => setLvl(e.target.value)}
-                        required
-                    />
-                </label>
-
-                <label>
-                    Max HP
-                    <input
-                        type="number"
-                        min="1"
-                        value={maxHp}
-                        onChange={(e) => setMaxHp(e.target.value)}
-                        required
-                    />
-                </label>
-
-                <label>
-                    AC
-                    <input
-                        type="number"
-                        min="1"
-                        value={ac}
-                        onChange={(e) => setAc(e.target.value)}
-                        required
-                    />
-                </label>
-                <button type="button" onClick={onVissza}>
-                    Vissza
-                </button>
-
-                <button type="submit" disabled={mentesFolyamatban || tolt}>
-                    {mentesFolyamatban ? 'Mentés...' : 'Létrehozás'}
-                </button>
-            </form>
 
             {hiba && <p className="hiba">{hiba}</p>}
 
@@ -196,21 +148,48 @@ export default function CharactersPage({ token, onKilepes, onVissza }) {
                 <p className="kartya">Még nincs megjeleníthető karakter.</p>
             ) : (
                 <div className="lista">
-                    {characters.map((karakter) => (
-                        <div className="kartya" key={karakter.id}>
-                            <h3>{karakter.name}</h3>
-                            <p>
-                                Faj: {karakter.race} | Szint: {karakter.lvl}
-                            </p>
-                            <p>
-                                HP: {karakter.currentHp ?? karakter.maxHp}/{karakter.maxHp} | AC: {karakter.ac}
-                            </p>
-                            {karakter.userId != null && <p>Tulajdonos ID: {karakter.userId}</p>}
-                            <button type="button" onClick={() => karakterTorles(karakter.id)}>
-                                Törlés
-                            </button>
-                        </div>
-                    ))}
+                    {characters.map((karakter, index) => {
+                        const id = getCharacterId(karakter)
+                        return (
+                            <div
+                                className="kartya"
+                                key={id ?? index}
+                                role="button"
+                                tabIndex={0}
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => handleModositas(null, karakter)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault()
+                                        handleModositas(null, karakter)
+                                    }
+                                }}
+                            >
+                                <h3>{karakter.name}</h3>
+                                <p>
+                                    Faj: {karakter.race || '-'} | Szint: {karakter.lvl ?? 1} lvl
+                                </p>
+                                <p>
+                                    HP: {karakter.currentHp ?? karakter.maxHp ?? '-'}/
+                                    {karakter.maxHp ?? '-'} | AC: {karakter.ac ?? '-'}
+                                </p>
+                                <div className="gombok">
+                                    <button
+                                        type="button"
+                                        onClick={(e) => handleModositas(e, karakter)}
+                                    >
+                                        Módosítás
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={(e) => karakterTorles(e, id)}
+                                    >
+                                        Törlés
+                                    </button>
+                                </div>
+                            </div>
+                        )
+                    })}
                 </div>
             )}
         </div>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getCurrentUser } from '../api.js'
+import './MonsterPage.css'
 
 function kicsomagolLista(adat) {
     if (Array.isArray(adat)) return adat
@@ -48,24 +49,21 @@ function normalizeNullableNumber(val) {
     return Number.isNaN(num) ? null : num
 }
 
-export default function MonsterPage({ token, onVissza, onKilepes }) {
+export default function MonsterPage({
+                                        token,
+                                        onNavigalas,
+                                        onModositas,
+                                        onVissza,
+                                        onKilepes,
+                                    }) {
     const [currentUser, setCurrentUser] = useState(null)
     const [sajatSzornyek, setSajatSzornyek] = useState([])
 
-    // Új szörny űrlap állapota
     const [ujNev, setUjNev] = useState('')
     const [ujTipus, setUjTipus] = useState('')
     const [ujMaxHp, setUjMaxHp] = useState('')
     const [ujAc, setUjAc] = useState('')
     const [ujDl, setUjDl] = useState('')
-
-    // Szerkesztés állapota
-    const [szerkesztettId, setSzerkesztettId] = useState(null)
-    const [szerkNev, setSzerkNev] = useState('')
-    const [szerkTipus, setSzerkTipus] = useState('')
-    const [szerkMaxHp, setSzerkMaxHp] = useState('')
-    const [szerkAc, setSzerkAc] = useState('')
-    const [szerkDl, setSzerkDl] = useState('')
 
     const [tolt, setTolt] = useState(false)
     const [mentesTolt, setMentesTolt] = useState(false)
@@ -90,21 +88,10 @@ export default function MonsterPage({ token, onVissza, onKilepes }) {
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez (403 Forbidden).')
+            setHiba('Nincs jogosultságod ehhez a művelethez')
             return
         }
         setHiba(err?.message || alapUzenet)
-    }
-
-    function buildPayload({ name, type, maxHp, ac, dl }, userId) {
-        return {
-            name: String(name ?? '').trim(),
-            user: Number(userId),
-            type: normalizeNullableString(type),
-            maxHp: normalizeNullableNumber(maxHp),
-            ac: normalizeNullableNumber(ac),
-            dl: normalizeNullableNumber(dl),
-        }
     }
 
     async function betoltes() {
@@ -125,9 +112,8 @@ export default function MonsterPage({ token, onVissza, onKilepes }) {
             }
 
             if (!res.ok) {
-                const bodyText = await res.text().catch(() => '')
                 const err = new Error(
-                    `Hiba a szörnyek betöltésekor (${res.status}): ${bodyText || res.statusText}`
+                    `Hiba a szörnyek betöltésekor`
                 )
                 err.status = res.status
                 throw err
@@ -152,31 +138,10 @@ export default function MonsterPage({ token, onVissza, onKilepes }) {
     }
 
     useEffect(() => {
-        setSzerkesztettId(null)
         setSiker('')
         betoltes()
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token])
-
-    function szerkesztesInditasa(monster) {
-        setHiba('')
-        setSiker('')
-        setSzerkesztettId(monster.id)
-        setSzerkNev(monster.name ?? '')
-        setSzerkTipus(monster.type ?? '')
-        setSzerkMaxHp(monster.maxHp ?? monster.hp ?? '')
-        setSzerkAc(monster.ac ?? '')
-        setSzerkDl(monster.dl ?? '')
-    }
-
-    function szerkesztesMegszakitasa() {
-        setSzerkesztettId(null)
-        setSzerkNev('')
-        setSzerkTipus('')
-        setSzerkMaxHp('')
-        setSzerkAc('')
-        setSzerkDl('')
-    }
 
     async function handleLetrehozas(e) {
         e.preventDefault()
@@ -194,10 +159,14 @@ export default function MonsterPage({ token, onVissza, onKilepes }) {
 
         setMentesTolt(true)
         try {
-            const payload = buildPayload(
-                { name: ujNev, type: ujTipus, maxHp: ujMaxHp, ac: ujAc, dl: ujDl },
-                currentUserId
-            )
+            const payload = {
+                name: ujNev.trim(),
+                user: Number(currentUserId),
+                type: normalizeNullableString(ujTipus),
+                maxHp: normalizeNullableNumber(ujMaxHp),
+                ac: normalizeNullableNumber(ujAc),
+                dl: normalizeNullableNumber(ujDl),
+            }
 
             const res = await fetch('/api/monsters', {
                 method: 'POST',
@@ -211,9 +180,8 @@ export default function MonsterPage({ token, onVissza, onKilepes }) {
             }
 
             if (!res.ok) {
-                const bodyText = await res.text().catch(() => '')
                 const err = new Error(
-                    `Hiba a szörny létrehozásakor (${res.status}): ${bodyText || res.statusText}`
+                    `Hiba a szörny létrehozásakor`
                 )
                 err.status = res.status
                 throw err
@@ -233,63 +201,12 @@ export default function MonsterPage({ token, onVissza, onKilepes }) {
         }
     }
 
-    async function handleModositas(e, monster) {
-        e.preventDefault()
-        setHiba('')
-        setSiker('')
-
-        if (!szerkNev.trim()) {
-            setHiba('A szörny nevének megadása kötelező.')
+    function handleModositasClick(monster) {
+        if (typeof onModositas === 'function') {
+            onModositas(monster)
             return
         }
-
-        const ownerId = getOwnerId(monster) ?? currentUserId
-        if (ownerId == null) {
-            setHiba('Nem sikerült meghatározni a szörny tulajdonosát.')
-            return
-        }
-
-        setMentesTolt(true)
-        try {
-            const payload = buildPayload(
-                {
-                    name: szerkNev,
-                    type: szerkTipus,
-                    maxHp: szerkMaxHp,
-                    ac: szerkAc,
-                    dl: szerkDl,
-                },
-                ownerId
-            )
-
-            const res = await fetch(`/api/monsters/${monster.id}`, {
-                method: 'PUT',
-                headers,
-                body: JSON.stringify(payload),
-            })
-
-            if (res.status === 401) {
-                onKilepes?.()
-                return
-            }
-
-            if (!res.ok) {
-                const bodyText = await res.text().catch(() => '')
-                const err = new Error(
-                    `Hiba a szörny módosításakor (${res.status}): ${bodyText || res.statusText}`
-                )
-                err.status = res.status
-                throw err
-            }
-
-            setSiker(`"${payload.name}" módosítva.`)
-            szerkesztesMegszakitasa()
-            await betoltes()
-        } catch (err) {
-            kezeliHibat(err, 'Nem sikerült módosítani a szörnyet.')
-        } finally {
-            setMentesTolt(false)
-        }
+        onNavigalas?.('current-monster', { monsterId: monster.id, monster })
     }
 
     async function handleTorles(monster) {
@@ -309,18 +226,14 @@ export default function MonsterPage({ token, onVissza, onKilepes }) {
             }
 
             if (!res.ok) {
-                const bodyText = await res.text().catch(() => '')
                 const err = new Error(
-                    `Hiba a szörny törlésekor (${res.status}): ${bodyText || res.statusText}`
+                    `Hiba a szörny törlésekor`
                 )
                 err.status = res.status
                 throw err
             }
 
             setSiker(`"${monster.name || 'Szörny'}" törölve.`)
-            if (szerkesztettId === monster.id) {
-                szerkesztesMegszakitasa()
-            }
             setSajatSzornyek((prev) => prev.filter((m) => m.id !== monster.id))
         } catch (err) {
             kezeliHibat(err, 'Nem sikerült törölni a szörnyet.')
@@ -340,7 +253,10 @@ export default function MonsterPage({ token, onVissza, onKilepes }) {
                     </p>
                 )}
                 <div className="gombok">
-                    <button type="button" onClick={onVissza}>
+                    <button
+                        type="button"
+                        onClick={() => (typeof onVissza === 'function' ? onVissza() : onNavigalas?.('home'))}
+                    >
                         Vissza a főoldalra
                     </button>
                     <button type="button" onClick={onKilepes}>
@@ -436,126 +352,47 @@ export default function MonsterPage({ token, onVissza, onKilepes }) {
                         }}
                     >
                         {sajatSzornyek.map((monster) => {
-                            const szerkesztesAlatt = szerkesztettId === monster.id
                             const displayMaxHp = monster.maxHp ?? monster.hp
 
                             return (
                                 <div key={monster.id} className="kartya">
-                                    {szerkesztesAlatt ? (
-                                        <form onSubmit={(e) => handleModositas(e, monster)} className="urlap">
-                                            <div>
-                                                <label htmlFor={`szerkNev-${monster.id}`}>Név (kötelező)</label>
-                                                <input
-                                                    id={`szerkNev-${monster.id}`}
-                                                    type="text"
-                                                    value={szerkNev}
-                                                    onChange={(e) => setSzerkNev(e.target.value)}
-                                                    disabled={mentesTolt}
-                                                />
-                                            </div>
-
-                                            <div>
-                                                <label htmlFor={`szerkTipus-${monster.id}`}>Típus</label>
-                                                <input
-                                                    id={`szerkTipus-${monster.id}`}
-                                                    type="text"
-                                                    value={szerkTipus}
-                                                    onChange={(e) => setSzerkTipus(e.target.value)}
-                                                    placeholder="Üresen hagyható"
-                                                    disabled={mentesTolt}
-                                                />
-                                            </div>
-
-                                            <div>
-                                                <label htmlFor={`szerkMaxHp-${monster.id}`}>Max HP</label>
-                                                <input
-                                                    id={`szerkMaxHp-${monster.id}`}
-                                                    type="number"
-                                                    value={szerkMaxHp}
-                                                    onChange={(e) => setSzerkMaxHp(e.target.value)}
-                                                    placeholder="Üresen hagyható"
-                                                    disabled={mentesTolt}
-                                                />
-                                            </div>
-
-                                            <div>
-                                                <label htmlFor={`szerkAc-${monster.id}`}>AC</label>
-                                                <input
-                                                    id={`szerkAc-${monster.id}`}
-                                                    type="number"
-                                                    value={szerkAc}
-                                                    onChange={(e) => setSzerkAc(e.target.value)}
-                                                    placeholder="Üresen hagyható"
-                                                    disabled={mentesTolt}
-                                                />
-                                            </div>
-
-                                            <div>
-                                                <label htmlFor={`szerkDl-${monster.id}`}>DL</label>
-                                                <input
-                                                    id={`szerkDl-${monster.id}`}
-                                                    type="number"
-                                                    value={szerkDl}
-                                                    onChange={(e) => setSzerkDl(e.target.value)}
-                                                    placeholder="Üresen hagyható"
-                                                    disabled={mentesTolt}
-                                                />
-                                            </div>
-
-                                            <div className="gombok">
-                                                <button type="submit" disabled={mentesTolt}>
-                                                    {mentesTolt ? 'Mentés...' : 'Mentés'}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={szerkesztesMegszakitasa}
-                                                    disabled={mentesTolt}
-                                                >
-                                                    Mégse
-                                                </button>
-                                            </div>
-                                        </form>
-                                    ) : (
-                                        <>
-                                            <h3>{monster.name || `Szörny #${monster.id}`}</h3>
-                                            {monster.type != null && monster.type !== '' && (
-                                                <p>
-                                                    <strong>Típus:</strong> {monster.type}
-                                                </p>
-                                            )}
-                                            {displayMaxHp != null && (
-                                                <p>
-                                                    <strong>Max HP:</strong> {displayMaxHp}
-                                                </p>
-                                            )}
-                                            {monster.ac != null && (
-                                                <p>
-                                                    <strong>AC:</strong> {monster.ac}
-                                                </p>
-                                            )}
-                                            {monster.dl != null && (
-                                                <p>
-                                                    <strong>DL:</strong> {monster.dl}
-                                                </p>
-                                            )}
-                                            <div className="gombok">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => szerkesztesInditasa(monster)}
-                                                    disabled={mentesTolt}
-                                                >
-                                                    Módosítás
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleTorles(monster)}
-                                                    disabled={mentesTolt}
-                                                >
-                                                    Törlés
-                                                </button>
-                                            </div>
-                                        </>
+                                    <h3>{monster.name || `Szörny #${monster.id}`}</h3>
+                                    {monster.type != null && monster.type !== '' && (
+                                        <p>
+                                            <strong>Típus:</strong> {monster.type}
+                                        </p>
                                     )}
+                                    {displayMaxHp != null && (
+                                        <p>
+                                            <strong>Max HP:</strong> {displayMaxHp}
+                                        </p>
+                                    )}
+                                    {monster.ac != null && (
+                                        <p>
+                                            <strong>AC:</strong> {monster.ac}
+                                        </p>
+                                    )}
+                                    {monster.dl != null && (
+                                        <p>
+                                            <strong>DL:</strong> {monster.dl}
+                                        </p>
+                                    )}
+                                    <div className="gombok">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleModositasClick(monster)}
+                                            disabled={mentesTolt}
+                                        >
+                                            Módosítás
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleTorles(monster)}
+                                            disabled={mentesTolt}
+                                        >
+                                            Törlés
+                                        </button>
+                                    </div>
                                 </div>
                             )
                         })}

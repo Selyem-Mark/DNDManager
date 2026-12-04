@@ -16,6 +16,10 @@ export default function HomePage({ token, onNavigalas, onKilepes }) {
         }
     }, [token])
 
+    function ugras(celOldal) {
+        onNavigalas?.(celOldal)
+    }
+
     return (
         <div className="oldal">
             <div className="kartya">
@@ -26,24 +30,31 @@ export default function HomePage({ token, onNavigalas, onKilepes }) {
                         {currentUser.type})
                     </p>
                 )}
-                <button type="button" onClick={onKilepes}>
-                    Kilépés
-                </button>
-            </div>
 
-            <div className="kartya">
-                <h2>Oldalak</h2>
-                <div className="gombok">
-                    <button type="button" onClick={() => onNavigalas?.('characters')}>
-                        Karakterek
-                    </button>
-                    <button type="button" onClick={() => onNavigalas?.('camp')}>
-                        Camp
-                    </button>
-                    <button type="button" onClick={() => onNavigalas?.('monsters')}>
-                        Monster
-                    </button>
-                </div>
+                <p style={{ lineHeight: 1.55 }}>
+                    Üdvözöl a <strong>DNDManager</strong>! Ezen a felületen kezelheted a kampányaidat,
+                    a karaktereidet, a szörnyeidet és a helyszíneidet egy helyen.
+                </p>
+
+                <ul style={{ lineHeight: 1.6, paddingLeft: '1.25rem', margin: '0.75rem 0 1.25rem' }}>
+                    <li>
+                        <strong>Kampányok (Camp):</strong> Kampányok létrehozása, megnyitása és
+                        szerkesztése, valamint a kampányhoz tartozó karakterek, szörnyek és
+                        helyszínek kezelése.
+                    </li>
+                    <li>
+                        <strong>Karakterek:</strong> Saját karaktereid böngészése, létrehozása és
+                        módosítása.
+                    </li>
+                    <li>
+                        <strong>Szörnyek:</strong> Szörnyek és ellenfelek kezelése a kalandokhoz.
+                    </li>
+                    <li>
+                        <strong>Helyszínek:</strong> Saját helyszínek létrehozása és szerkesztése,
+                        sablon helyszínekből való gyors kitöltéssel, valamint DM jegyzetek
+                        vezetésével.
+                    </li>
+                </ul>
             </div>
         </div>
     )

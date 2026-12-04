@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getCurrentUser } from '../api.js'
+import './MonsterPage.css'
 
 function kicsomagolLista(adat) {
     if (Array.isArray(adat)) return adat
@@ -52,6 +53,23 @@ function getCampMonsterName(item, linkedMonster) {
 
 function getCampIdFromItem(item) {
     return item?.campId ?? item?.camp?.id ?? item?.camp ?? null
+}
+
+function getMonsterIdFromItem(item) {
+    return item?.monsterId ?? item?.monster?.id ?? item?.monster ?? null
+}
+
+function getCurrentHpValue(item, linkedMonster) {
+    const raw =
+        item?.currenthp ??
+        item?.currentHp ??
+        item?.hp ??
+        linkedMonster?.maxHp ??
+        linkedMonster?.hp ??
+        null
+    if (raw == null || String(raw).trim() === '') return null
+    const num = Number(raw)
+    return Number.isNaN(num) ? null : num
 }
 
 function normalizeNullableString(val) {
@@ -112,6 +130,13 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
     const [dl, setDl] = useState('')
     const [repeatCount, setRepeatCount] = useState(1)
 
+    // Saját szörnyek lehívásához darabszám kártyánként: { [monsterId]: string }
+    const [summonCounts, setSummonCounts] = useState({})
+
+    // Kártyánkénti heal és damage beviteli mezők: { [campMonsterId]: string }
+    const [healInputs, setHealInputs] = useState({})
+    const [damageInputs, setDamageInputs] = useState({})
+
     const [tolt, setTolt] = useState(false)
     const [kuldesTolt, setKuldesTolt] = useState(false)
     const [hiba, setHiba] = useState('')
@@ -171,9 +196,8 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
             }
 
             if (!cmRes.ok) {
-                const bodyText = await cmRes.text().catch(() => '')
                 const err = new Error(
-                    `Hiba a kampány szörnyeinek betöltésekor (${cmRes.status}): ${bodyText || cmRes.statusText}`
+                    `Hiba a kampány szörnyeinek betöltésekor`
                 )
                 err.status = cmRes.status
                 throw err
@@ -219,6 +243,11 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, campId])
 
+    const ownMonsters = useMemo(() => {
+        if (currentUserId == null) return []
+        return allMonsters.filter((m) => String(getOwnerId(m)) === String(currentUserId))
+    }, [allMonsters, currentUserId])
+
     function handleTemplateChange(e) {
         const val = e.target.value
         setSelectedTemplateId(val)
@@ -239,6 +268,78 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
             setMaxHp(chosen.maxHp ?? chosen.hp ?? '')
             setAc(chosen.ac ?? '')
             setDl(chosen.dl ?? '')
+        }
+    }
+
+    async function postCampMonsterInstances(targetMonsterId, initialHp, count) {
+        const times = Math.max(1, Math.min(50, Number(count) || 1))
+        const parsedHp =
+            initialHp == null || String(initialHp).trim() === '' || Number.isNaN(Number(initialHp))
+                ? null
+                : Number(initialHp)
+
+        const campMonsterPayload = {
+            camp: Number(campId),
+            monster: Number(targetMonsterId),
+            currentHp: parsedHp,
+        }
+
+        for (let i = 0; i < times; i++) {
+            const res = await fetch('/api/camp-monsters', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(campMonsterPayload),
+            })
+
+            if (res.status === 401) {
+                onKilepes?.()
+                return false
+            }
+
+            if (!res.ok) {
+                const err = new Error(
+                    'Hiba a kampány-szörny hozzáadásakor'
+                )
+                err.status = res.status
+                throw err
+            }
+        }
+
+        return times
+    }
+
+    async function handleSummonOwnMonster(monster) {
+        if (monster?.id == null) return
+        if (campId == null) {
+            setHiba('Hiányzik a kampány azonosítója a szörny lehívásához.')
+            return
+        }
+
+        const key = String(monster.id)
+        const rawCount = summonCounts[key]
+        const times = Math.max(1, Math.min(50, Number(rawCount) || 1))
+        const baseHp = monster.maxHp ?? monster.hp ?? null
+
+        setHiba('')
+        setSiker('')
+        setKuldesTolt(true)
+
+        try {
+            const addedTimes = await postCampMonsterInstances(monster.id, baseHp, times)
+            if (addedTimes === false) return
+
+            const nev = monster.name || `Szörny #${monster.id}`
+            setSiker(
+                addedTimes > 1
+                    ? `"${nev}" ${addedTimes} alkalommal lehívva a kampányba.`
+                    : `"${nev}" lehívva a kampányba.`
+            )
+            setSummonCounts((prev) => ({ ...prev, [key]: '' }))
+            await betoltes()
+        } catch (err) {
+            kezeliHibat(err, 'Nem sikerült lehívni a szörnyet a kampányba.')
+        } finally {
+            setKuldesTolt(false)
         }
     }
 
@@ -272,7 +373,7 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
         }
 
         if (!createRes.ok) {
-            const err = new Error('Hiba a szörny létrehozásakor: ' + JSON.stringify(candidate))
+            const err = new Error('Hiba a szörny létrehozásakor')
             err.status = createRes.status
             throw err
         }
@@ -304,45 +405,108 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
         try {
             const ensured = await ensureMonsterExists(trimmedName, currentUserId)
             if (!ensured || ensured.monsterId == null) {
-                throw new Error('Nem sikerült meghatározni a szörny azonosítóját (monster).')
+                throw new Error('Nem sikerült meghatározni a szörny azonosítóját')
             }
 
-            const campMonsterPayload = {
-                camp: Number(campId),
-                monster: Number(ensured.monsterId),
-                currentHp: ensured.resolvedMaxHp,
-            }
-
-            for (let i = 0; i < times; i++) {
-                const res = await fetch('/api/camp-monsters', {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify(campMonsterPayload),
-                })
-
-                if (res.status === 401) {
-                    onKilepes?.()
-                    return
-                }
-
-                if (!res.ok) {
-                    const err = new Error(
-                        'Hiba a kampány-szörny hozzáadásakor: ' + JSON.stringify(campMonsterPayload)
-                    )
-                    err.status = res.status
-                    throw err
-                }
-            }
+            const addedTimes = await postCampMonsterInstances(
+                ensured.monsterId,
+                ensured.resolvedMaxHp,
+                times
+            )
+            if (addedTimes === false) return
 
             setSiker(
-                times > 1
-                    ? `"${trimmedName}" ${times} alkalommal hozzáadva a kampányhoz.`
+                addedTimes > 1
+                    ? `"${trimmedName}" ${addedTimes} alkalommal hozzáadva a kampányhoz.`
                     : `"${trimmedName}" hozzáadva a kampányhoz.`
             )
             resetFormFields()
             await betoltes()
         } catch (err) {
             kezeliHibat(err, 'Nem sikerült hozzáadni a szörnyet.')
+        } finally {
+            setKuldesTolt(false)
+        }
+    }
+
+    async function handleHpChange(item, linkedMonster, mode) {
+        const id = getCampMonsterId(item)
+        if (!id) return
+
+        const key = String(id)
+        const rawInput = mode === 'heal' ? healInputs[key] : damageInputs[key]
+        const amount = Number(rawInput)
+
+        if (rawInput == null || String(rawInput).trim() === '' || Number.isNaN(amount) || amount <= 0) {
+            setHiba(
+                mode === 'heal'
+                    ? 'Adj meg egy pozitív számot a heal mezőben.'
+                    : 'Adj meg egy pozitív számot a damage mezőben.'
+            )
+            return
+        }
+
+        const baseHp = getCurrentHpValue(item, linkedMonster) ?? 0
+        const maxHpVal = item?.maxHp ?? linkedMonster?.maxHp ?? linkedMonster?.hp ?? null
+        const parsedMaxHp = maxHpVal != null && !Number.isNaN(Number(maxHpVal)) ? Number(maxHpVal) : null
+
+        let nextHp = mode === 'heal' ? baseHp + amount : baseHp - amount
+        if (mode === 'heal' && parsedMaxHp != null) {
+            nextHp = Math.min(parsedMaxHp, nextHp)
+        }
+        if (mode === 'damage') {
+            nextHp = Math.max(0, nextHp)
+        }
+
+        const resolvedCampId = getCampIdFromItem(item) ?? campId
+        const resolvedMonsterId = getMonsterIdFromItem(item) ?? linkedMonster?.id ?? null
+
+        const payload = {
+            ...(resolvedCampId != null ? { camp: Number(resolvedCampId) } : {}),
+            ...(resolvedMonsterId != null ? { monster: Number(resolvedMonsterId) } : {}),
+            currentHp: nextHp,
+        }
+
+        setHiba('')
+        setSiker('')
+        setKuldesTolt(true)
+
+        try {
+            const res = await fetch(`/api/camp-monsters/${id}`, {
+                method: 'PUT',
+                headers,
+                body: JSON.stringify(payload),
+            })
+
+            if (res.status === 401) {
+                onKilepes?.()
+                return
+            }
+
+            if (!res.ok) {
+                const err = new Error(
+                    `Hiba a HP frissítésekor`
+                )
+                err.status = res.status
+                throw err
+            }
+
+            const nev = getCampMonsterName(item, linkedMonster)
+            setSiker(
+                mode === 'heal'
+                    ? `"${nev}" gyógyítva (+${amount}), új HP: ${nextHp}`
+                    : `"${nev}" sebződött (-${amount}), új HP: ${nextHp}`
+            )
+
+            if (mode === 'heal') {
+                setHealInputs((prev) => ({ ...prev, [key]: '' }))
+            } else {
+                setDamageInputs((prev) => ({ ...prev, [key]: '' }))
+            }
+
+            await betoltes()
+        } catch (err) {
+            kezeliHibat(err, 'Nem sikerült frissíteni a szörny HP-ját.')
         } finally {
             setKuldesTolt(false)
         }
@@ -368,9 +532,8 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
             }
 
             if (!res.ok) {
-                const bodyText = await res.text().catch(() => '')
                 const err = new Error(
-                    `Hiba a szörny törlésekor (${res.status}): ${bodyText || res.statusText}`
+                    `Hiba a szörny törlésekor`
                 )
                 err.status = res.status
                 throw err
@@ -510,6 +673,80 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
             </div>
 
             <div className="kartya">
+                <h2>Saját szörnyeim (lehívás a kampányba)</h2>
+                {tolt ? (
+                    <p>Saját szörnyek betöltése...</p>
+                ) : ownMonsters.length === 0 ? (
+                    <p>Még nincs saját elmentett szörnyed.</p>
+                ) : (
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                            gap: '1rem',
+                        }}
+                    >
+                        {ownMonsters.map((monster) => {
+                            const key = String(monster.id)
+                            const baseMaxHp = monster.maxHp ?? monster.hp
+
+                            return (
+                                <div key={monster.id} className="kartya">
+                                    <h3>{monster.name || `Szörny #${monster.id}`}</h3>
+                                    {monster.type != null && monster.type !== '' && (
+                                        <p>
+                                            <strong>Típus:</strong> {monster.type}
+                                        </p>
+                                    )}
+                                    {baseMaxHp != null && (
+                                        <p>
+                                            <strong>Max HP:</strong> {baseMaxHp}
+                                        </p>
+                                    )}
+                                    {monster.ac != null && (
+                                        <p>
+                                            <strong>AC:</strong> {monster.ac}
+                                        </p>
+                                    )}
+                                    {monster.dl != null && monster.dl !== '' && (
+                                        <p>
+                                            <strong>Danger level:</strong> {monster.dl}
+                                        </p>
+                                    )}
+
+                                    <div className="gombok" style={{ marginTop: 'auto', paddingTop: '8px' }}>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            max={50}
+                                            aria-label={`Darabszám (${monster.name || monster.id})`}
+                                            placeholder="1 db"
+                                            value={summonCounts[key] ?? ''}
+                                            onChange={(e) =>
+                                                setSummonCounts((prev) => ({
+                                                    ...prev,
+                                                    [key]: e.target.value,
+                                                }))
+                                            }
+                                            disabled={kuldesTolt}
+                                            style={{ width: '68px' }}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSummonOwnMonster(monster)}
+                                            disabled={kuldesTolt}
+                                        >
+                                            Lehívás
+                                        </button>
+                                    </div>
+                                </div>
+                            )
+                        })}
+                    </div>
+                )}
+            </div>
+
+            <div className="kartya">
                 <h2>Kampány szörnyei</h2>
                 {tolt ? (
                     <p>Szörnyek betöltése...</p>
@@ -525,25 +762,32 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
                     >
                         {campMonsters.map((item, idx) => {
                             const id = getCampMonsterId(item) ?? idx
-                            const linkedMonsterId = item?.monsterId ?? item?.monster?.id ?? item?.monster
+                            const key = String(id)
+                            const linkedMonsterId = getMonsterIdFromItem(item)
                             const linkedMonster =
                                 (typeof item?.monster === 'object' && item.monster) ||
                                 (linkedMonsterId != null ? monsterLookup.get(String(linkedMonsterId)) : null)
 
                             const name = getCampMonsterName(item, linkedMonster)
-                            const itemCurrentHp =
-                                item?.currenthp ?? item?.currentHp ?? item?.hp ?? null
+                            const itemCurrentHp = getCurrentHpValue(item, linkedMonster)
                             const itemType = item?.type ?? linkedMonster?.type
-                            const itemMaxHp = item?.maxHp ?? linkedMonster?.maxHp
+                            const itemMaxHp = item?.maxHp ?? linkedMonster?.maxHp ?? linkedMonster?.hp
                             const itemAc = item?.ac ?? linkedMonster?.ac
                             const itemDl = item?.dl ?? linkedMonster?.dl
 
                             return (
                                 <div key={id} className="kartya">
                                     <h3>{name}</h3>
-                                    {itemCurrentHp != null && (
+                                    {(itemCurrentHp != null || itemMaxHp != null) && (
                                         <p>
-                                            <strong>Current HP:</strong> {itemCurrentHp}
+                                            <strong>HP:</strong>{' '}
+                                            {itemCurrentHp != null ? itemCurrentHp : '-'}
+                                            {itemMaxHp != null ? ` / ${itemMaxHp}` : ''}
+                                        </p>
+                                    )}
+                                    {itemDl != null && itemDl !== '' && (
+                                        <p>
+                                            <strong>Danger level:</strong> {itemDl}
                                         </p>
                                     )}
                                     {itemType != null && (
@@ -551,28 +795,78 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
                                             <strong>Típus:</strong> {itemType}
                                         </p>
                                     )}
-                                    {itemMaxHp != null && (
-                                        <p>
-                                            <strong>Max HP:</strong> {itemMaxHp}
-                                        </p>
-                                    )}
                                     {itemAc != null && (
                                         <p>
                                             <strong>AC:</strong> {itemAc}
                                         </p>
                                     )}
-                                    {itemDl != null && (
-                                        <p>
-                                            <strong>DL:</strong> {itemDl}
-                                        </p>
-                                    )}
-                                    <button
-                                        type="button"
-                                        onClick={() => handleDeleteMonster(item)}
-                                        disabled={kuldesTolt}
+
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '0.5rem',
+                                            marginTop: '0.5rem',
+                                        }}
                                     >
-                                        Eltávolítás
-                                    </button>
+                                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                aria-label={`Heal értéke (${name})`}
+                                                value={healInputs[key] ?? ''}
+                                                onChange={(e) =>
+                                                    setHealInputs((prev) => ({
+                                                        ...prev,
+                                                        [key]: e.target.value,
+                                                    }))
+                                                }
+                                                placeholder="Heal"
+                                                disabled={kuldesTolt}
+                                                style={{ width: '80px' }}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => handleHpChange(item, linkedMonster, 'heal')}
+                                                disabled={kuldesTolt}
+                                            >
+                                                Heal
+                                            </button>
+                                        </div>
+
+                                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                aria-label={`Damage értéke (${name})`}
+                                                value={damageInputs[key] ?? ''}
+                                                onChange={(e) =>
+                                                    setDamageInputs((prev) => ({
+                                                        ...prev,
+                                                        [key]: e.target.value,
+                                                    }))
+                                                }
+                                                placeholder="Damage"
+                                                disabled={kuldesTolt}
+                                                style={{ width: '80px' }}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => handleHpChange(item, linkedMonster, 'damage')}
+                                                disabled={kuldesTolt}
+                                            >
+                                                Damage
+                                            </button>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDeleteMonster(item)}
+                                            disabled={kuldesTolt}
+                                        >
+                                            Eltávolítás
+                                        </button>
+                                    </div>
                                 </div>
                             )
                         })}

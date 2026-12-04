@@ -1,9 +1,12 @@
 package hu.unideb.inf.DNDManager.service.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+
+import java.util.List;
 
 public record CharacterCreateRequest(
         @NotNull Long user,
@@ -20,6 +23,7 @@ public record CharacterCreateRequest(
         @Size(max = 1000) String desc,
         Integer currentHp,
         Integer maxHp,
-        Integer ac
+        Integer ac,
+        @Valid List<SpellSlotResponse> spellSlots
 ) {
 }

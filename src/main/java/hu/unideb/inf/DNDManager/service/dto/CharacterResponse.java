@@ -1,5 +1,7 @@
 package hu.unideb.inf.DNDManager.service.dto;
 
+import java.util.List;
+
 public record CharacterResponse(
         Long id,
         Long user,
@@ -16,6 +18,7 @@ public record CharacterResponse(
         String desc,
         Integer currentHp,
         Integer maxHp,
-        Integer ac
+        Integer ac,
+        List<SpellSlotResponse> spellSlots
 ) {
 }

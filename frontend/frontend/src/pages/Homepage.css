@@ -1,0 +1,140 @@
+.oldal {
+    min-height: 100svh;
+    padding: 32px 20px 48px;
+    background:
+            radial-gradient(circle at top, rgba(180, 145, 95, 0.16), transparent 60%),
+            linear-gradient(180deg, #241d17 0%, #191410 100%);
+    color: #2b2118;
+    font-family: Georgia, "Times New Roman", serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.kartya {
+    width: 100%;
+    max-width: 780px;
+    padding: 28px 30px;
+    background:
+            repeating-linear-gradient(
+                    0deg,
+                    rgba(139, 109, 70, 0.04) 0px,
+                    rgba(139, 109, 70, 0.04) 1px,
+                    transparent 1px,
+                    transparent 28px
+            ),
+            linear-gradient(180deg, #f4e8ce 0%, #ead8b5 100%);
+    border: 2px solid #8c6d46;
+    border-radius: 6px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    text-align: left;
+}
+
+.kartya h1 {
+    margin: 0 0 10px;
+    font-size: 2rem;
+    letter-spacing: 0.5px;
+    color: #2c1e12;
+    border-bottom: 1px solid #cbb28b;
+    padding-bottom: 10px;
+}
+
+.home-user-sav {
+    margin: 0 0 16px;
+    padding: 8px 12px;
+    background: rgba(255, 250, 238, 0.65);
+    border: 1px solid #b5976b;
+    border-left: 4px solid #8c6d46;
+    border-radius: 4px;
+    font-size: 0.92rem;
+    color: #4a3723;
+}
+
+.home-bevezeto {
+    margin: 0 0 16px;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: #2f2216;
+}
+
+.home-funkcio-lista {
+    margin: 0 0 22px;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 12px;
+}
+
+.home-funkcio-lista li {
+    padding: 12px 14px;
+    background: rgba(255, 251, 242, 0.78);
+    border: 1px solid #b5976b;
+    border-radius: 5px;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: #3b2d20;
+    box-shadow: 0 2px 8px rgba(43, 30, 18, 0.08);
+}
+
+.home-funkcio-lista li strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 0.98rem;
+    color: #2c1e12;
+}
+
+.home-gomb-sor {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 14px;
+    border-top: 1px solid #cbb28b;
+}
+
+.home-nav-gombok {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.kartya button {
+    padding: 7px 14px;
+    border: 1px solid #6f5332;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #f7edd7 0%, #e4cfa7 100%);
+    color: #2b1e12;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kartya button:hover:not(:disabled) {
+    background: linear-gradient(180deg, #fff6e3 0%, #ecd7ae 100%);
+    box-shadow: 0 2px 6px rgba(43, 30, 18, 0.22);
+    transform: translateY(-1px);
+}
+
+.kartya button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+    .oldal {
+        padding: 16px 12px 32px;
+        align-items: flex-start;
+    }
+
+    .kartya {
+        padding: 18px 16px;
+    }
+
+    .kartya h1 {
+        font-size: 1.55rem;
+    }
+}

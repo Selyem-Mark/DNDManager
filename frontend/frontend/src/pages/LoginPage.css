@@ -1,0 +1,164 @@
+.dnd-login-oldal {
+    min-height: 100svh;
+    padding: 32px 20px 48px;
+    background:
+            radial-gradient(circle at top, rgba(180, 145, 95, 0.16), transparent 60%),
+            linear-gradient(180deg, #241d17 0%, #191410 100%);
+    color: #2b2118;
+    font-family: Georgia, "Times New Roman", serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dnd-login-kartya {
+    width: 100%;
+    max-width: 420px;
+    padding: 26px 28px;
+    background:
+            repeating-linear-gradient(
+                    0deg,
+                    rgba(139, 109, 70, 0.04) 0px,
+                    rgba(139, 109, 70, 0.04) 1px,
+                    transparent 1px,
+                    transparent 28px
+            ),
+            linear-gradient(180deg, #f4e8ce 0%, #ead8b5 100%);
+    border: 2px solid #8c6d46;
+    border-radius: 6px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+}
+
+.dnd-login-kartya h1 {
+    margin: 0 0 6px;
+    font-size: 1.65rem;
+    letter-spacing: 0.4px;
+    color: #2c1e12;
+    border-bottom: 1px solid #cbb28b;
+    padding-bottom: 10px;
+}
+
+.dnd-login-alcim {
+    margin: 0 0 18px;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: #4a3723;
+}
+
+.dnd-login-mezok {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.dnd-login-mezo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #5d472e;
+}
+
+.dnd-login-mezo input {
+    padding: 9px 11px;
+    border: 1px solid #9a7b52;
+    border-radius: 4px;
+    background: #fffdf8;
+    color: #2b2118;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.dnd-login-mezo input:focus {
+    outline: 2px solid rgba(140, 109, 70, 0.35);
+    border-color: #6f5332;
+}
+
+.dnd-login-mezo input:disabled {
+    opacity: 0.65;
+    background: #f3ead6;
+}
+
+.dnd-login-gombok {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #cbb28b;
+}
+
+.dnd-login-belepes-gomb {
+    padding: 9px 16px;
+    border: 1px solid #2c1e12;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #5a4328 0%, #3d2c19 100%);
+    color: #fbf3e2;
+    font-family: inherit;
+    font-size: 0.94rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dnd-login-belepes-gomb:hover:not(:disabled) {
+    background: linear-gradient(180deg, #6d5232 0%, #4b3720 100%);
+    box-shadow: 0 2px 6px rgba(43, 30, 18, 0.28);
+    transform: translateY(-1px);
+}
+
+.dnd-login-reg-gomb {
+    padding: 8px 14px;
+    border: 1px solid #6f5332;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #f7edd7 0%, #e4cfa7 100%);
+    color: #2b1e12;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dnd-login-reg-gomb:hover:not(:disabled) {
+    background: linear-gradient(180deg, #fff6e3 0%, #ecd7ae 100%);
+    box-shadow: 0 2px 6px rgba(43, 30, 18, 0.22);
+    transform: translateY(-1px);
+}
+
+.dnd-login-belepes-gomb:disabled,
+.dnd-login-reg-gomb:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.dnd-login-kartya .hiba {
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border-radius: 5px;
+    background: #f8d7da;
+    border: 1px solid #b84a4a;
+    color: #6e1c1c;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+@media (max-width: 640px) {
+    .dnd-login-oldal {
+        padding: 16px 12px 32px;
+        align-items: flex-start;
+    }
+
+    .dnd-login-kartya {
+        padding: 18px 16px;
+    }
+}
