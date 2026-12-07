@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/spells")
 @RequiredArgsConstructor
@@ -40,6 +42,11 @@ public class SpellCrudController {
             @Valid @RequestBody SpellUpdateRequest request
     ) {
         return ResponseEntity.ok(spellCrudService.update(id, request));
+    }
+
+    @GetMapping("/templates")
+    public ResponseEntity<List<SpellResponse>> getTemplates() {
+        return ResponseEntity.ok(spellCrudService.findAllTemplates());
     }
 
     @GetMapping("/{id}")

@@ -42,16 +42,16 @@ export default function LoginPage({
     return (
         <div className="dnd-login-oldal">
             <form className="kartya dnd-login-kartya" onSubmit={kuldes}>
-                <h1>Bejelentkezés</h1>
+                <h1>Sign In</h1>
                 <p className="dnd-login-alcim">
-                    Lépj be a <strong>DNDManager</strong> fiókodba.
+                    Sign in to your <strong>DNDManager</strong> account.
                 </p>
 
                 {hiba && <p className="hiba">{hiba}</p>}
 
                 <div className="dnd-login-mezok">
                     <label className="dnd-login-mezo">
-                        <span>Felhasználónév</span>
+                        <span>Username</span>
                         <input
                             type="text"
                             autoComplete="username"
@@ -63,7 +63,7 @@ export default function LoginPage({
                     </label>
 
                     <label className="dnd-login-mezo">
-                        <span>Jelszó</span>
+                        <span>Password</span>
                         <input
                             type="password"
                             autoComplete="current-password"
@@ -81,7 +81,7 @@ export default function LoginPage({
                         className="dnd-login-belepes-gomb"
                         disabled={tolt}
                     >
-                        {tolt ? 'Belépés...' : 'Belépés'}
+                        {tolt ? 'Signing in...' : 'Sign In'}
                     </button>
 
                     <button
@@ -90,7 +90,7 @@ export default function LoginPage({
                         onClick={ugrasRegisztraciora}
                         disabled={tolt}
                     >
-                        Regisztráció
+                        Register
                     </button>
                 </div>
             </form>

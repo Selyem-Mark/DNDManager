@@ -1,0 +1,82 @@
+[
+  {
+    "isTemplate": true,
+    "name": "Waterdeep, City of Splendors",
+    "type": "Metropolis",
+    "desc": "A sprawling port city on the Sword Coast governed by the masked Lords of Waterdeep, famous for its guild politics, markets, and high-level intrigue.",
+    "dmNote": "Use faction hooks from Xanathars, Lords' Alliance, or Zhentarim; guard patrols respond quickly in Castle and Sea Wards.",
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Neverwinter",
+    "type": "City",
+    "desc": "Known as the Jewel of the North, a city continually rebuilt through craftsmanship and magic despite past cataclysms near Mount Hotenow.",
+    "dmNote": "Great hub for frontier contracts, mint-coin commerce, and planar or volcanic threats.",
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Baldur's Gate",
+    "type": "Port City",
+    "desc": "A gritty, mercantile city along the River Chionthar where wealthy patriars clash with streetwise guilds and dockside mercenaries.",
+    "dmNote": "Ideal for urban investigation, smuggling plots, and moral dilemmas.",
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Phandalin",
+    "type": "Frontier Settlement",
+    "desc": "A modest mining and farming town near the Sword Mountains, rebuilt atop old ruins and surrounded by goblin-haunted trails.",
+    "dmNote": "Classic tier-1 starting base with local quest givers, a townmaster, and nearby ruins.",
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Wave Echo Cave",
+    "type": "Dungeon",
+    "desc": "A long-lost cavern complex once home to the Forge of Spells, echoing with the sound of underground water and ancient magic.",
+    "dmNote": "Features collapsing passages, undead remnants, and a major magical centerpiece.",
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Castle Ravenloft",
+    "type": "Gothic Fortress",
+    "desc": "A brooding stone stronghold perched high above the mist-shrouded valley of Barovia, filled with shifting stairs, crypts, and traps.",
+    "dmNote": "Atmosphere relies on dread, vertical exploration, and interconnected chambers.",
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Undermountain",
+    "type": "Megadungeon",
+    "desc": "A vast subterranean labyrinth beneath Waterdeep shaped over centuries by the mad archmage Halaster Blackcloak.",
+    "dmNote": "Broken into distinct themed levels with portals, factions, and escalating danger.",
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Candlekeep",
+    "type": "Fortress Library",
+    "desc": "A towering coastal keep and monastery dedicated to preserving knowledge, requiring a rare or unique book for entry.",
+    "dmNote": "Best used for lore research, sage NPCs, and stolen-tome mysteries.",
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Barovia",
+    "type": "Domain of Dread",
+    "desc": "A gloomy, fog-wrapped valley ringed by deadly mists where sunlight feels pale and hope is scarce.",
+    "dmNote": "Travel out of the valley is blocked by the mists unless specific conditions are met.",
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Icewind Dale",
+    "type": "Arctic Frontier",
+    "desc": "A harsh northern region of Ten-Towns, tundra, and glacial peaks battered by biting winds and long winters.",
+    "dmNote": "Track cold weather hazards, visibility, and survival supplies during wilderness travel.",
+    "user": 1
+  }
+]

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/monsters")
@@ -32,11 +33,15 @@ public class MonsterCrudController {
         return ResponseEntity.created(location).body(response);
     }
 
-    @GetMapping
-    public Page<MonsterResponse> findAll(
-            @RequestParam(required = false) @Size(max = 100) String name,
-            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        return monsterService.findAll(name, pageable);
+    @PutMapping("/{id}")
+    public MonsterResponse update(@PathVariable @Positive Long id,
+                                  @Valid @RequestBody MonsterUpdateRequest request) {
+        return monsterService.update(id, request);
+    }
+
+    @GetMapping("/templates")
+    public ResponseEntity<List<MonsterResponse>> getTemplates() {
+        return ResponseEntity.ok(monsterService.findAllTemplates());
     }
 
     @GetMapping("/{id}")
@@ -44,10 +49,11 @@ public class MonsterCrudController {
         return monsterService.findById(id);
     }
 
-    @PutMapping("/{id}")
-    public MonsterResponse update(@PathVariable @Positive Long id,
-                                  @Valid @RequestBody MonsterUpdateRequest request) {
-        return monsterService.update(id, request);
+    @GetMapping
+    public Page<MonsterResponse> findAll(
+            @RequestParam(required = false) @Size(max = 100) String name,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        return monsterService.findAll(name, pageable);
     }
 
     @DeleteMapping("/{id}")

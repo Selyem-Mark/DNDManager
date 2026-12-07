@@ -27,7 +27,7 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez')
+            setHiba('You do not have permission for this action')
             return
         }
         setHiba(err?.message || alapUzenet)
@@ -41,11 +41,11 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
             const me = await getCurrentUser(token)
             setCurrentUser(me)
         } catch (_) {
-            // Nem kritikus, ha a fejléc user adatai nem jönnek le
+            // Non-critical if header user info fails to load
         }
 
         if (campId == null) {
-            setHiba('Nincs kiválasztott camp.')
+            setHiba('No campaign selected.')
             setTolt(false)
             return
         }
@@ -60,17 +60,13 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
             ])
 
             if (!campRes.ok) {
-                const err = new Error(
-                    `Hiba a camp betöltésekor`
-                )
+                const err = new Error('Error loading campaign')
                 err.status = campRes.status
                 throw err
             }
 
             if (!ccRes.ok) {
-                const err = new Error(
-                    `Hiba a kampánykarakterek betöltésekor`
-                )
+                const err = new Error('Error loading campaign characters')
                 err.status = ccRes.status
                 throw err
             }
@@ -108,7 +104,7 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
                         status: link.status || 'INVITED',
                         joined: link.joined || null,
                         characterId: charId,
-                        name: link.characterName ?? charObj.name ?? `Karakter #${charId}`,
+                        name: link.characterName ?? charObj.name ?? `Character #${charId}`,
                         race: charObj.race ?? '-',
                         lvl: charObj.lvl ?? '-',
                         currentHp: charObj.currentHp ?? charObj.maxHp ?? '-',
@@ -139,7 +135,7 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
             )
             setElerhetoKarakterek(szabadKarakterek)
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült betölteni a kampány karaktereit.')
+            kezeliHibat(err, 'Failed to load campaign characters.')
         } finally {
             setTolt(false)
         }
@@ -151,11 +147,11 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
         setUzenet('')
 
         if (campId == null) {
-            setHiba('Nincs kiválasztott camp.')
+            setHiba('No campaign selected.')
             return
         }
         if (!kivalasztottCharId) {
-            setHiba('Válassz ki egy karaktert a meghíváshoz.')
+            setHiba('Select a character to invite.')
             return
         }
 
@@ -177,9 +173,7 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
             })
 
             if (!res.ok) {
-                const err = new Error(
-                    `Hiba a karakter meghívásakor`
-                )
+                const err = new Error('Error inviting character')
                 err.status = res.status
                 throw err
             }
@@ -188,12 +182,12 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
                 (c) => String(c.id) === String(kivalasztottCharId)
             )
             setUzenet(
-                `"${kivalasztottObj?.name ?? `Karakter #${kivalasztottCharId}`}" meghívva a campbe.`
+                `"${kivalasztottObj?.name ?? `Character #${kivalasztottCharId}`}" invited to the campaign.`
             )
             setKivalasztottCharId('')
             await betoltes()
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült meghívni a karaktert.')
+            kezeliHibat(err, 'Failed to invite character.')
         } finally {
             setMeghivasFolyamatban(false)
         }
@@ -209,17 +203,15 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
             })
 
             if (!res.ok) {
-                const err = new Error(
-                    `Hiba az eltávolításkor`
-                )
+                const err = new Error('Error removing character')
                 err.status = res.status
                 throw err
             }
 
-            setUzenet(`"${charName}" eltávolítva a campből.`)
+            setUzenet(`"${charName}" removed from the campaign.`)
             await betoltes()
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült eltávolítani a karaktert.')
+            kezeliHibat(err, 'Failed to remove character.')
         }
     }
 
@@ -234,20 +226,20 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
         <div className="oldal">
             <div className="kartya">
                 <h1>
-                    Kampánykarakterek – {camp?.name ? camp.name : `Camp #${campId ?? ''}`}
+                    Campaign Characters – {camp?.name ? camp.name : `Campaign #${campId ?? ''}`}
                 </h1>
                 {currentUser && (
                     <p>
-                        Bejelentkezve: <strong>{currentUser.username}</strong> (#{currentUser.id} –{' '}
+                        Signed in: <strong>{currentUser.username}</strong> (#{currentUser.id} –{' '}
                         {currentUser.type})
                     </p>
                 )}
                 <div className="gombok">
                     <button type="button" onClick={onVissza}>
-                        Vissza a camphez
+                        Back to Campaign
                     </button>
                     <button type="button" onClick={onKilepes}>
-                        Kilépés
+                        Logout
                     </button>
                 </div>
             </div>
@@ -256,20 +248,20 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
             {uzenet && <p>{uzenet}</p>}
 
             <div className="kartya">
-                <h2>Karakter meghívása a campbe</h2>
+                <h2>Invite Character to Campaign</h2>
                 <form onSubmit={meghivKaraktert} className="urlap">
                     <div>
-                        <label htmlFor="inviteCharacterSelect">Karakter kiválasztása</label>
+                        <label htmlFor="inviteCharacterSelect">Select Character</label>
                         <select
                             id="inviteCharacterSelect"
                             value={kivalasztottCharId}
                             onChange={(e) => setKivalasztottCharId(e.target.value)}
                             disabled={meghivasFolyamatban || tolt}
                         >
-                            <option value="">-- Válassz karaktert --</option>
+                            <option value="">-- Select a character --</option>
                             {elerhetoKarakterek.map((c) => (
                                 <option key={c.id} value={c.id}>
-                                    {c.name} ({c.race || 'ismeretlen faj'}, {c.lvl ?? 1} lvl)
+                                    {c.name} ({c.race || 'unknown race'}, {c.lvl ?? 1} lvl)
                                 </option>
                             ))}
                         </select>
@@ -280,16 +272,16 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
                             type="submit"
                             disabled={meghivasFolyamatban || tolt || !kivalasztottCharId}
                         >
-                            {meghivasFolyamatban ? 'Meghívás...' : 'Karakter meghívása'}
+                            {meghivasFolyamatban ? 'Inviting...' : 'Invite Character'}
                         </button>
                     </div>
                 </form>
             </div>
 
             {tolt ? (
-                <p className="kartya">Karakterek betöltése...</p>
+                <p className="kartya">Loading characters...</p>
             ) : campKarakterek.length === 0 ? (
-                <p className="kartya">Ehhez a camphez még nincs karakter rendelve vagy meghívva.</p>
+                <p className="kartya">No characters are assigned or invited to this campaign yet.</p>
             ) : (
                 <div
                     className="lista"
@@ -312,10 +304,10 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
                         >
                             <h3>{karakter.name}</h3>
                             <p>
-                                <strong>Állapot:</strong> {karakter.status}
+                                <strong>Status:</strong> {karakter.status}
                             </p>
                             <p>
-                                <strong>Faj:</strong> {karakter.race} | <strong>Szint:</strong>{' '}
+                                <strong>Race:</strong> {karakter.race} | <strong>Level:</strong>{' '}
                                 {karakter.lvl}
                             </p>
                             <p>
@@ -324,19 +316,19 @@ export default function CampCharactersPage({ token, campId, onVissza, onKilepes 
                             </p>
                             {karakter.joined && (
                                 <p>
-                                    <strong>Csatlakozott:</strong> {karakter.joined}
+                                    <strong>Joined:</strong> {karakter.joined}
                                 </p>
                             )}
                             {karakter.ownerId != null && (
                                 <p>
-                                    <strong>Tulajdonos ID:</strong> {karakter.ownerId}
+                                    <strong>Owner ID:</strong> {karakter.ownerId}
                                 </p>
                             )}
                             <button
                                 type="button"
                                 onClick={() => eltavolit(karakter.id, karakter.name)}
                             >
-                                Eltávolítás
+                                Remove
                             </button>
                         </div>
                     ))}

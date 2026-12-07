@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { getCurrentUser } from '../api.js'
 import './LocationPage.css'
 
 function kicsomagolLista(adat) {
@@ -15,28 +14,11 @@ function getLocationId(loc) {
 function getLocationName(loc, fallbackId) {
     const name = loc?.name ?? loc?.title ?? loc?.locationName
     if (name && String(name).trim()) return String(name).trim()
-    return fallbackId != null ? `Helyszín #${fallbackId}` : 'Névtelen helyszín'
+    return fallbackId != null ? `Location #${fallbackId}` : 'Unnamed Location'
 }
 
 function getLocationDesc(loc) {
     return loc?.desc ?? loc?.description ?? loc?.note ?? ''
-}
-
-function getOwnerId(loc) {
-    if (loc?.ownerId != null) return Number(loc.ownerId)
-    if (loc?.userId != null) return Number(loc.userId)
-    if (typeof loc?.owner === 'number') return loc.owner
-    if (loc?.owner?.id != null) return Number(loc.owner.id)
-    if (typeof loc?.user === 'number') return loc.user
-    if (loc?.user?.id != null) return Number(loc.user.id)
-    return null
-}
-
-function sajatHelyszinE(loc, currentUserId) {
-    if (Boolean(loc?.isTemplate)) return false
-    const ownerId = getOwnerId(loc)
-    if (currentUserId == null || ownerId == null) return true
-    return String(ownerId) === String(currentUserId)
 }
 
 export default function LocationPage({
@@ -51,6 +33,10 @@ export default function LocationPage({
                                          onKilepes,
                                      }) {
     const [locations, setLocations] = useState([])
+    const [search, setSearch] = useState('')
+    const [typeFilter, setTypeFilter] = useState('')
+    const [megnyitottLocation, setMegnyitottLocation] = useState(null)
+
     const [tolt, setTolt] = useState(false)
     const [torlesFolyamatbanId, setTorlesFolyamatbanId] = useState(null)
     const [hiba, setHiba] = useState('')
@@ -62,21 +48,24 @@ export default function LocationPage({
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez')
+            setHiba('You do not have permission for this action')
             return
         }
         setHiba(err?.message || alapUzenet)
     }
 
-    async function betoltHelyszineket() {
+    async function betoltHelyszineket(nameQuery = search, typeQuery = typeFilter) {
         setTolt(true)
         setHiba('')
         try {
-            const me = await getCurrentUser(token).catch(() => null)
+            const params = new URLSearchParams({ page: '0', size: '500' })
+            if (nameQuery.trim()) {
+                params.set('name', nameQuery.trim())
+            }
 
-            const res = await fetch('/api/locations?page=0&size=500', {
+            const res = await fetch(`/api/locations?${params.toString()}`, {
                 method: 'GET',
-                headers: { Authorization: 'Bearer ' + token },
+                headers: token ? { Authorization: 'Bearer ' + token } : {},
             })
 
             if (res.status === 401) {
@@ -85,18 +74,23 @@ export default function LocationPage({
             }
 
             if (!res.ok) {
-                const err = new Error(
-                    `Hiba a helyszínek betöltésekor`
-                )
+                const err = new Error('Error loading locations')
                 err.status = res.status
                 throw err
             }
 
             const data = await res.json()
-            const osszes = kicsomagolLista(data)
-            setLocations(osszes.filter((loc) => sajatHelyszinE(loc, me?.id)))
+            const trimmedType = typeQuery.trim().toLowerCase()
+            const sajatVagyNemSablon = kicsomagolLista(data)
+                .filter((loc) => !loc?.isTemplate)
+                .filter((loc) => {
+                    if (!trimmedType) return true
+                    return String(loc?.type ?? '').toLowerCase().includes(trimmedType)
+                })
+
+            setLocations(sajatVagyNemSablon)
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült betölteni a helyszíneket.')
+            kezeliHibat(err, 'Failed to load locations.')
         } finally {
             setTolt(false)
         }
@@ -104,7 +98,8 @@ export default function LocationPage({
 
     useEffect(() => {
         if (!token) return
-        betoltHelyszineket()
+        setSiker('')
+        betoltHelyszineket('', '')
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token])
 
@@ -138,7 +133,7 @@ export default function LocationPage({
         if (id == null) return
 
         const nev = getLocationName(loc, id)
-        if (!window.confirm(`Biztosan törölni szeretnéd a(z) "${nev}" helyszínt?`)) {
+        if (!window.confirm(`Are you sure you want to delete "${nev}"?`)) {
             return
         }
 
@@ -149,7 +144,7 @@ export default function LocationPage({
         try {
             const res = await fetch(`/api/locations/${id}`, {
                 method: 'DELETE',
-                headers: { Authorization: 'Bearer ' + token },
+                headers: token ? { Authorization: 'Bearer ' + token } : {},
             })
 
             if (res.status === 401) {
@@ -158,17 +153,18 @@ export default function LocationPage({
             }
 
             if (!res.ok) {
-                const err = new Error(
-                    `Hiba a törléskor`
-                )
+                const err = new Error('Error deleting location')
                 err.status = res.status
                 throw err
             }
 
+            if (megnyitottLocation && getLocationId(megnyitottLocation) === id) {
+                setMegnyitottLocation(null)
+            }
             setLocations((elozo) => elozo.filter((item) => getLocationId(item) !== id))
-            setSiker(`"${nev}" helyszín törölve.`)
+            setSiker(`"${nev}" deleted.`)
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült törölni a helyszínt.')
+            kezeliHibat(err, 'Failed to delete location.')
         } finally {
             setTorlesFolyamatbanId(null)
         }
@@ -190,8 +186,8 @@ export default function LocationPage({
         <div className="dnd-loc-oldal">
             <div className="dnd-loc-fejlec">
                 <div>
-                    <h1>Helyszínek</h1>
-                    <span className="dnd-loc-alcim">Saját mentett helyszínek kezelése</span>
+                    <h1>Locations</h1>
+                    <span className="dnd-loc-alcim">Manage your saved locations</span>
                 </div>
 
                 <div className="dnd-loc-gombok">
@@ -199,11 +195,13 @@ export default function LocationPage({
                         New Location
                     </button>
                     <button type="button" onClick={handleBackClick}>
-                        Vissza
+                        Back
                     </button>
-                    <button type="button" onClick={onKilepes}>
-                        Kilépés
-                    </button>
+                    {onKilepes && (
+                        <button type="button" onClick={onKilepes}>
+                            Logout
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -211,10 +209,33 @@ export default function LocationPage({
             {siker && <p className="dnd-loc-siker">{siker}</p>}
 
             <div className="dnd-loc-lap">
+                <div className="dnd-loc-gombok" style={{ marginBottom: '1rem' }}>
+                    <input
+                        type="text"
+                        placeholder="Search by name..."
+                        value={search}
+                        onChange={(e) => {
+                            const val = e.target.value
+                            setSearch(val)
+                            betoltHelyszineket(val, typeFilter)
+                        }}
+                    />
+                    <input
+                        type="text"
+                        placeholder="Filter by type..."
+                        value={typeFilter}
+                        onChange={(e) => {
+                            const val = e.target.value
+                            setTypeFilter(val)
+                            betoltHelyszineket(search, val)
+                        }}
+                    />
+                </div>
+
                 {tolt ? (
-                    <p>Helyszínek betöltése...</p>
+                    <p>Loading locations...</p>
                 ) : locations.length === 0 ? (
-                    <p>Még nincs saját helyszíned.</p>
+                    <p>No locations to display yet.</p>
                 ) : (
                     <div className="dnd-loc-racs">
                         {locations.map((loc, idx) => {
@@ -238,24 +259,30 @@ export default function LocationPage({
                                         <p className="dnd-loc-kartya-leiras">{leiras}</p>
                                     ) : (
                                         <p className="dnd-loc-kartya-leiras dnd-loc-kartya-ures">
-                                            Nincs leírás megadva.
+                                            No description provided.
                                         </p>
                                     )}
 
                                     <div className="dnd-loc-gombok dnd-loc-kartya-gombok">
                                         <button
                                             type="button"
+                                            onClick={() => setMegnyitottLocation(loc)}
+                                        >
+                                            Open
+                                        </button>
+                                        <button
+                                            type="button"
                                             disabled={id == null || torlesFolyamatban}
                                             onClick={() => handleEditClick(loc)}
                                         >
-                                            Módosítás
+                                            Edit
                                         </button>
                                         <button
                                             type="button"
                                             disabled={id == null || torlesFolyamatban}
                                             onClick={() => handleDelete(loc)}
                                         >
-                                            {torlesFolyamatban ? 'Törlés...' : 'Törlés'}
+                                            {torlesFolyamatban ? 'Deleting...' : 'Delete'}
                                         </button>
                                     </div>
                                 </div>
@@ -264,6 +291,30 @@ export default function LocationPage({
                     </div>
                 )}
             </div>
+
+            {megnyitottLocation && (
+                <div className="dnd-loc-lap" style={{ marginTop: '1rem' }}>
+                    <div className="dnd-loc-fejlec">
+                        <div>
+                            <h2>{getLocationName(megnyitottLocation, getLocationId(megnyitottLocation))}</h2>
+                            <span className="dnd-loc-alcim">
+                                {megnyitottLocation.type || 'Unknown Type'}
+                            </span>
+                        </div>
+                        <button type="button" onClick={() => setMegnyitottLocation(null)}>
+                            Close
+                        </button>
+                    </div>
+                    {megnyitottLocation.dmNote && (
+                        <p>
+                            <strong>DM Note:</strong> {megnyitottLocation.dmNote}
+                        </p>
+                    )}
+                    <p style={{ whiteSpace: 'pre-wrap' }}>
+                        {getLocationDesc(megnyitottLocation) || 'No description provided.'}
+                    </p>
+                </div>
+            )}
         </div>
     )
 }

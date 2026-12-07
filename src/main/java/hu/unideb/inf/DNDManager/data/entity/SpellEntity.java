@@ -21,6 +21,13 @@ public class SpellEntity {
     @Column(name = "name", length = 120, nullable = false)
     private String name;
 
+    @Column(name = "isTemplate", nullable = false)
+    private Boolean isTemplate =false;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner",nullable = false)
+    private UserEntity user;
+
     @Column(name = "spell_level", nullable = false)
     private Integer spellLevel = 0;
 
@@ -35,6 +42,12 @@ public class SpellEntity {
 
     @Column(name = "duration", length = 80)
     private String duration;
+
+    @Column(name = "attac_save")
+    private String attacSave;
+
+    @Column(name = "effect")
+    private String effect;
 
     @Column(name = "classes", length = 255)
     private String classes;

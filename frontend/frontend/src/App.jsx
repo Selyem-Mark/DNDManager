@@ -14,16 +14,25 @@ import MonsterPage from './pages/MonsterPage.jsx'
 import CurrentMonsterPage from './pages/CurrentMonsterPage.jsx'
 import LocationPage from './pages/LocationPage.jsx'
 import CurrentLocationPage from './pages/CurrentLocationPage.jsx'
-import CampLocationPage from './pages/CampLocationPage.jsx'
+import FeatsPage from './pages/FeatPage.jsx'
+import CurrentFeatPage from './pages/CurrentFeatPage.jsx'
+import SpellsPage from './pages/SpellPage.jsx'
+import CurrentSpellPage from './pages/CurrentSpellPage.jsx'
+import UsersPage from './pages/UsersPage.jsx'
 
 const VALID_VIEWS = new Set([
     'home',
+    'users',
     'characters',
     'current-character',
     'monsters',
     'current-monster',
     'locations',
     'current-location',
+    'feats',
+    'current-feat',
+    'spells',
+    'current-spell',
     'camp',
     'current-camp',
     'camp-characters',
@@ -42,6 +51,13 @@ export default function App() {
     const [kivalasztottCharacterId, setKivalasztottCharacterId] = useState(null)
     const [kivalasztottLocationId, setKivalasztottLocationId] = useState(null)
     const [kivalasztottLocation, setKivalasztottLocation] = useState(null)
+    const [kivalasztottFeatId, setKivalasztottFeatId] = useState(null)
+    const [kivalasztottFeat, setKivalasztottFeat] = useState(null)
+    const [kivalasztottSpellId, setKivalasztottSpellId] = useState(null)
+    const [kivalasztottSpell, setKivalasztottSpell] = useState(null)
+
+    const isAdmin =
+        String(currentUser?.type ?? '').trim().toUpperCase() === 'ADMIN'
 
     useEffect(() => {
         if (!token) {
@@ -63,6 +79,12 @@ export default function App() {
             aktiv = false
         }
     }, [token])
+
+    useEffect(() => {
+        if (currentUser && !isAdmin && oldal === 'users') {
+            setOldal('home')
+        }
+    }, [currentUser, isAdmin, oldal])
 
     useEffect(() => {
         if (!token || kivalasztottCampId == null) {
@@ -102,6 +124,10 @@ export default function App() {
         setKivalasztottCharacterId(null)
         setKivalasztottLocationId(null)
         setKivalasztottLocation(null)
+        setKivalasztottFeatId(null)
+        setKivalasztottFeat(null)
+        setKivalasztottSpellId(null)
+        setKivalasztottSpell(null)
         setOldal('login')
     }
 
@@ -112,6 +138,11 @@ export default function App() {
             } else {
                 setOldal('login')
             }
+            return
+        }
+
+        if (celOldal === 'users' && currentUser && !isAdmin) {
+            setOldal('home')
             return
         }
 
@@ -132,6 +163,18 @@ export default function App() {
         }
         if (extra.location !== undefined) {
             setKivalasztottLocation(extra.location)
+        }
+        if (extra.featId !== undefined) {
+            setKivalasztottFeatId(extra.featId)
+        }
+        if (extra.feat !== undefined) {
+            setKivalasztottFeat(extra.feat)
+        }
+        if (extra.spellId !== undefined) {
+            setKivalasztottSpellId(extra.spellId)
+        }
+        if (extra.spell !== undefined) {
+            setKivalasztottSpell(extra.spell)
         }
 
         if (VALID_VIEWS.has(celOldal)) {
@@ -167,6 +210,23 @@ export default function App() {
     let tartalom = null
 
     switch (oldal) {
+        case 'users':
+            tartalom = isAdmin ? (
+                <UsersPage
+                    token={token}
+                    onNavigalas={navigal}
+                    onVissza={() => navigal('home')}
+                    onKilepes={kilepes}
+                />
+            ) : (
+                <HomePage
+                    token={token}
+                    onNavigalas={navigal}
+                    onKilepes={kilepes}
+                />
+            )
+            break
+
         case 'characters':
             tartalom = (
                 <CharactersPage
@@ -264,6 +324,92 @@ export default function App() {
                     }}
                     onNavigalas={navigal}
                     onVissza={() => navigal('locations')}
+                    onKilepes={kilepes}
+                />
+            )
+            break
+
+        case 'feats':
+            tartalom = (
+                <FeatsPage
+                    token={token}
+                    onNavigalas={navigal}
+                    onSelectFeat={(id, feat) =>
+                        navigal('current-feat', { featId: id ?? null, feat: feat ?? null })
+                    }
+                    onModositas={(feat) =>
+                        navigal('current-feat', {
+                            featId: feat?.id ?? null,
+                            feat: feat ?? null,
+                        })
+                    }
+                    onNewFeat={() =>
+                        navigal('current-feat', { featId: null, feat: null })
+                    }
+                    onUjFeat={() =>
+                        navigal('current-feat', { featId: null, feat: null })
+                    }
+                    onVissza={() => navigal('home')}
+                    onKilepes={kilepes}
+                />
+            )
+            break
+
+        case 'current-feat':
+            tartalom = (
+                <CurrentFeatPage
+                    token={token}
+                    featId={kivalasztottFeatId}
+                    initialFeat={kivalasztottFeat}
+                    onFeatCreated={(newId, createdObj) => {
+                        setKivalasztottFeatId(newId)
+                        if (createdObj) setKivalasztottFeat(createdObj)
+                    }}
+                    onNavigalas={navigal}
+                    onVissza={() => navigal('feats')}
+                    onKilepes={kilepes}
+                />
+            )
+            break
+
+        case 'spells':
+            tartalom = (
+                <SpellsPage
+                    token={token}
+                    onNavigalas={navigal}
+                    onSelectSpell={(id, spell) =>
+                        navigal('current-spell', { spellId: id ?? null, spell: spell ?? null })
+                    }
+                    onModositas={(spell) =>
+                        navigal('current-spell', {
+                            spellId: spell?.id ?? null,
+                            spell: spell ?? null,
+                        })
+                    }
+                    onNewSpell={() =>
+                        navigal('current-spell', { spellId: null, spell: null })
+                    }
+                    onUjSpell={() =>
+                        navigal('current-spell', { spellId: null, spell: null })
+                    }
+                    onVissza={() => navigal('home')}
+                    onKilepes={kilepes}
+                />
+            )
+            break
+
+        case 'current-spell':
+            tartalom = (
+                <CurrentSpellPage
+                    token={token}
+                    spellId={kivalasztottSpellId}
+                    initialSpell={kivalasztottSpell}
+                    onSpellCreated={(newId, createdObj) => {
+                        setKivalasztottSpellId(newId)
+                        if (createdObj) setKivalasztottSpell(createdObj)
+                    }}
+                    onNavigalas={navigal}
+                    onVissza={() => navigal('spells')}
                     onKilepes={kilepes}
                 />
             )

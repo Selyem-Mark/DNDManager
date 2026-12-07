@@ -33,7 +33,7 @@ export default function NavDrawer({
         <>
             <button
                 type="button"
-                aria-label="Navigációs menü megnyitása"
+                aria-label="Open navigation menu"
                 onClick={() => setNyitva((prev) => !prev)}
                 style={{
                     position: 'fixed',
@@ -61,7 +61,7 @@ export default function NavDrawer({
             )}
 
             <aside
-                aria-label="Oldalmenü"
+                aria-label="Sidebar menu"
                 style={{
                     position: 'fixed',
                     top: 0,
@@ -91,7 +91,7 @@ export default function NavDrawer({
                     onClick={() => ugras('home')}
                     disabled={currentView === 'home'}
                 >
-                    Főoldal
+                    Home
                 </button>
 
                 <button
@@ -99,7 +99,7 @@ export default function NavDrawer({
                     onClick={() => ugras('characters')}
                     disabled={currentView === 'characters'}
                 >
-                    Karakterek
+                    Characters
                 </button>
 
                 <button
@@ -107,7 +107,7 @@ export default function NavDrawer({
                     onClick={() => ugras('monsters')}
                     disabled={currentView === 'monsters'}
                 >
-                    Szörnyek
+                    Monsters
                 </button>
 
                 <button
@@ -115,7 +115,23 @@ export default function NavDrawer({
                     onClick={() => ugras('locations')}
                     disabled={currentView === 'locations'}
                 >
-                    Helyszínek
+                    Locations
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => ugras('feats')}
+                    disabled={currentView === 'feats' || currentView === 'current-feat'}
+                >
+                    Feats
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => ugras('spells')}
+                    disabled={currentView === 'spells' || currentView === 'current-spell'}
+                >
+                    Spells
                 </button>
 
                 <button
@@ -123,14 +139,14 @@ export default function NavDrawer({
                     onClick={() => ugras('camp')}
                     disabled={currentView === 'camp'}
                 >
-                    Kampányok
+                    Campaigns
                 </button>
 
                 {campId != null && (
                     <>
                         <hr style={{ width: '100%', margin: '0.5rem 0' }} />
                         <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>
-                            {camp?.name ? camp.name : `Kampány #${campId}`}
+                            {camp?.name ? camp.name : `Campaign #${campId}`}
                         </div>
 
                         <button
@@ -138,7 +154,7 @@ export default function NavDrawer({
                             onClick={() => ugras('current-camp', { campId })}
                             disabled={currentView === 'current-camp'}
                         >
-                            Aktuális kampány
+                            Current Campaign
                         </button>
 
                         {isDmOrAdmin && (
@@ -147,7 +163,7 @@ export default function NavDrawer({
                                 onClick={() => ugras('camp-characters', { campId })}
                                 disabled={currentView === 'camp-characters'}
                             >
-                                Kampánykarakterek
+                                Campaign Characters
                             </button>
                         )}
 
@@ -157,17 +173,7 @@ export default function NavDrawer({
                                 onClick={() => ugras('camp-monsters', { campId })}
                                 disabled={currentView === 'camp-monsters'}
                             >
-                                Kampányszörnyek
-                            </button>
-                        )}
-
-                        {isDmOrAdmin && (
-                            <button
-                                type="button"
-                                onClick={() => ugras('camp-locations', { campId })}
-                                disabled={currentView === 'camp-locations'}
-                            >
-                                Kampányhelyszínek
+                                Campaign Monsters
                             </button>
                         )}
                     </>
@@ -182,7 +188,7 @@ export default function NavDrawer({
                             onKilepes?.()
                         }}
                     >
-                        Kilépés
+                        Logout
                     </button>
                 </div>
             </aside>

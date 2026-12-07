@@ -1,0 +1,120 @@
+[
+  {
+    "name": "Alert",
+    "minLevel": null,
+    "description": "Always on the lookout for danger, you gain a +5 bonus to initiative, you can't be surprised while you are conscious, and other creatures don't gain advantage on attack rolls against you as a result of being unseen by you.",
+    "bonuses": [
+      {
+        "target": "INITIATIVE",
+        "value": 5,
+        "note": "Alert feat"
+      }
+    ],
+    "isTemplate": true
+  },
+  {
+    "name": "Athlete",
+    "minLevel": null,
+    "description": "Increase your Strength or Dexterity score by 1, to a maximum of 20. Standing up from prone costs only 5 feet of movement, climbing doesn't cost extra movement, and running long/high jumps require only 5 feet of movement.",
+    "bonuses": [
+      {
+        "target": "DEX",
+        "value": 1,
+        "note": "Athlete feat (STR or DEX)"
+      }
+    ],
+    "isTemplate": true
+  },
+  {
+    "name": "Durable",
+    "minLevel": null,
+    "description": "Increase your Constitution score by 1, to a maximum of 20. When you roll a Hit Die to regain hit points, the minimum number of hit points you regain from the roll equals twice your Constitution modifier.",
+    "bonuses": [
+      {
+        "target": "CON",
+        "value": 1,
+        "note": "Durable feat"
+      }
+    ],
+    "isTemplate": true
+  },
+  {
+    "name": "Keen Mind",
+    "minLevel": null,
+    "description": "Increase your Intelligence score by 1, to a maximum of 20. You always know which way is north, how many hours are left until sunrise or sunset, and can accurately recall anything seen or heard within the past month.",
+    "bonuses": [
+      {
+        "target": "INT",
+        "value": 1,
+        "note": "Keen Mind feat"
+      }
+    ],
+    "isTemplate": true
+  },
+  {
+    "name": "Mobile",
+    "minLevel": null,
+    "description": "Your speed increases by 10 feet. When you use the Dash action, difficult terrain doesn't cost extra movement on that turn, and melee attacks against creatures you attack don't provoke opportunity attacks from them for the rest of the turn.",
+    "bonuses": [
+      {
+        "target": "SPEED",
+        "value": 10,
+        "note": "Mobile feat"
+      }
+    ],
+    "isTemplate": true
+  },
+  {
+    "name": "Observant",
+    "minLevel": null,
+    "description": "Increase your Wisdom or Intelligence score by 1, to a maximum of 20. If you can see a creature's mouth while it is speaking a language you understand, you can interpret what it's saying by reading its lips, and you gain a +5 bonus to passive Perception and passive Investigation.",
+    "bonuses": [
+      {
+        "target": "PASSIVE_PERCEPTION",
+        "value": 5,
+        "note": "Observant feat"
+      }
+    ],
+    "isTemplate": true
+  },
+  {
+    "name": "Resilient",
+    "minLevel": null,
+    "description": "Increase the chosen ability score by 1, to a maximum of 20, and gain proficiency in saving throws using that ability.",
+    "bonuses": [],
+    "isTemplate": true
+  },
+  {
+    "name": "Tough",
+    "minLevel": null,
+    "description": "Your hit point maximum increases by an amount equal to twice your level when you gain this feat. Whenever you gain a level thereafter, your hit point maximum increases by an additional 2 hit points.",
+    "bonuses": [
+      {
+        "target": "MAX_HP",
+        "value": 2,
+        "note": "Tough feat (+2 per level)"
+      }
+    ],
+    "isTemplate": true
+  },
+  {
+    "name": "Actor",
+    "minLevel": null,
+    "description": "Increase your Charisma score by 1, to a maximum of 20. You have advantage on Deception and Performance checks when trying to pass yourself off as a different person, and you can mimic the speech of another person or sounds made by other creatures.",
+    "bonuses": [
+      {
+        "target": "CHA",
+        "value": 1,
+        "note": "Actor feat"
+      }
+    ],
+    "isTemplate": true
+  },
+  {
+    "name": "Sentinel",
+    "minLevel": null,
+    "description": "When you hit a creature with an opportunity attack, its speed becomes 0 for the rest of the turn. Creatures within 5 feet of you provoke opportunity attacks even if they take the Disengage action, and you can use your reaction to make a melee weapon attack against a creature within 5 feet that attacks someone other than you.",
+    "bonuses": [],
+    "isTemplate": true
+  }
+]

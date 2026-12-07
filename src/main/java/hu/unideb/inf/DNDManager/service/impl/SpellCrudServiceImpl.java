@@ -1,7 +1,9 @@
 package hu.unideb.inf.DNDManager.service.impl;
 
 import hu.unideb.inf.DNDManager.data.entity.SpellEntity;
+import hu.unideb.inf.DNDManager.data.entity.UserEntity;
 import hu.unideb.inf.DNDManager.data.repository.SpellRepository;
+import hu.unideb.inf.DNDManager.data.repository.UserRepository;
 import hu.unideb.inf.DNDManager.service.SpellCrudService;
 import hu.unideb.inf.DNDManager.service.dto.SpellCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.SpellResponse;
@@ -14,9 +16,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -27,6 +32,7 @@ public class SpellCrudServiceImpl implements SpellCrudService {
 
     private final SpellRepository spellRepository;
     private final SpellMapper spellMapper;
+    private final UserRepository userRepository;
 
     private SpellEntity findEntityById(Long id) {
         return spellRepository.findById(id)
@@ -35,6 +41,16 @@ public class SpellCrudServiceImpl implements SpellCrudService {
 
     private String cleanOptional(String value) {
         return value != null && !value.isBlank() ? value.trim() : null;
+    }
+
+    private Long resolveCurrentUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null) {
+            throw new BadRequestException("Authenticated user not found");
+        }
+        UserEntity currentUser = userRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return currentUser.getId();
     }
 
     @Override
@@ -49,6 +65,15 @@ public class SpellCrudServiceImpl implements SpellCrudService {
         entity.setDuration(cleanOptional(request.duration()));
         entity.setClasses(cleanOptional(request.classes()));
         entity.setDescription(cleanOptional(request.description()));
+        entity.setEffect(cleanOptional(request.effect()));
+        entity.setAttacSave(cleanOptional(request.attacSave()));
+        entity.setIsTemplate(Boolean.TRUE.equals(request.isTemplate()));
+
+        Long targetUserId = request.user() != null ? request.user() : resolveCurrentUserId();
+        UserEntity owner = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        entity.setUser(owner);
+
         return spellMapper.toResponse(spellRepository.save(entity));
     }
 
@@ -67,6 +92,16 @@ public class SpellCrudServiceImpl implements SpellCrudService {
         entity.setDuration(cleanOptional(request.duration()));
         entity.setClasses(cleanOptional(request.classes()));
         entity.setDescription(cleanOptional(request.description()));
+        entity.setEffect(cleanOptional(request.effect()));
+        entity.setAttacSave(cleanOptional(request.attacSave()));
+        entity.setIsTemplate(Boolean.TRUE.equals(request.isTemplate()));
+
+        if (request.user() != null) {
+            UserEntity owner = userRepository.findById(request.user())
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            entity.setUser(owner);
+        }
+
         spellRepository.flush();
         return spellMapper.toResponse(entity);
     }
@@ -93,25 +128,37 @@ public class SpellCrudServiceImpl implements SpellCrudService {
                 sort
         );
 
+        Long currentUserId = resolveCurrentUserId();
         boolean hasName = name != null && !name.isBlank();
         boolean hasLevel = spellLevel != null;
 
         Page<SpellEntity> page;
         if (hasName && hasLevel) {
-            page = spellRepository.findAllByNameContainingIgnoreCaseAndSpellLevel(
-                    name.trim(), spellLevel, limited
+            page = spellRepository.findAllByIsTemplateFalseAndUser_IdAndNameContainingIgnoreCaseAndSpellLevel(
+                    currentUserId, name.trim(), spellLevel, limited
             );
         } else if (hasName) {
-            page = spellRepository.findAllByNameContainingIgnoreCase(name.trim(), limited);
+            page = spellRepository.findAllByIsTemplateFalseAndUser_IdAndNameContainingIgnoreCase(
+                    currentUserId, name.trim(), limited
+            );
         } else if (hasLevel) {
-            page = spellRepository.findAllBySpellLevel(spellLevel, limited);
+            page = spellRepository.findAllByIsTemplateFalseAndUser_IdAndSpellLevel(
+                    currentUserId, spellLevel, limited
+            );
         } else {
-            page = spellRepository.findAll(limited);
+            page = spellRepository.findAllByIsTemplateFalseAndUser_Id(currentUserId, limited);
         }
 
         return page.map(spellMapper::toResponse);
     }
 
+    @Override
+    public List<SpellResponse> findAllTemplates() {
+        return spellRepository.findByIsTemplateTrueOrderByNameAsc()
+                .stream()
+                .map(spellMapper::toResponse)
+                .toList();
+    }
     @Override
     @Transactional
     public void deleteById(Long id) {

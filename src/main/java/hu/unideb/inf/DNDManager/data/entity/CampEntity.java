@@ -44,7 +44,6 @@ public class CampEntity {
     private String dmNote;
     @OneToMany(mappedBy = "camp", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CampCharacterEntity> campCharacters = new ArrayList<>();
-
     @OneToMany(mappedBy = "camp", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CampMonsterEntity> campMonsters = new ArrayList<>();
 

@@ -30,6 +30,13 @@ public class FeatEntity {
     @Column(name = "description", length = 2000)
     private String description;
 
+    @Column(name = "isTemplate", nullable = false)
+    private Boolean isTemplate =false;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner",nullable = false)
+    private UserEntity user;
+
     @OneToMany(mappedBy = "feat", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<FeatBonusEntity> bonuses = new ArrayList<>();
 

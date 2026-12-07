@@ -2,10 +2,29 @@ import { useEffect, useMemo, useState } from 'react'
 import { createCharacter, getCharacters, getCurrentUser } from '../api.js'
 import './CurrentCharacterPage.css'
 
-function kicsomagolLista(adat) {
-    if (Array.isArray(adat)) return adat
-    if (Array.isArray(adat?.content)) return adat.content
+const MAX_STAT_VALUE = 20
+
+function unpackList(data) {
+    if (Array.isArray(data)) return data
+    if (Array.isArray(data?.content)) return data.content
     return []
+}
+
+function mergeUniqueById(primaryList, secondaryList) {
+    const merged = []
+    const seenIds = new Set()
+
+    for (const item of [...(primaryList || []), ...(secondaryList || [])]) {
+        const id = item?.id
+        if (id != null) {
+            const key = String(id)
+            if (seenIds.has(key)) continue
+            seenIds.add(key)
+        }
+        merged.push(item)
+    }
+
+    return merged
 }
 
 function parseOptionalInt(val, fallback = null) {
@@ -14,8 +33,23 @@ function parseOptionalInt(val, fallback = null) {
     return Number.isNaN(num) ? fallback : Math.trunc(num)
 }
 
-function getCharacterId(karakter) {
-    return karakter?.id ?? karakter?.characterId ?? null
+function clampStatScore(val, max = MAX_STAT_VALUE) {
+    if (val === '' || val == null) return ''
+    const num = Number(val)
+    if (Number.isNaN(num)) return ''
+    return Math.min(max, Math.max(1, Math.trunc(num)))
+}
+
+function clampHpValue(val, maxHp) {
+    if (val === '' || val == null) return ''
+    const num = Number(val)
+    if (Number.isNaN(num)) return ''
+    const cap = Math.max(0, Number(maxHp) || 0)
+    return Math.min(cap, Math.max(0, Math.trunc(num)))
+}
+
+function getCharacterId(character) {
+    return character?.id ?? character?.characterId ?? null
 }
 
 function getClassName(cc) {
@@ -25,7 +59,7 @@ function getClassName(cc) {
         cc?.name ??
         cc?.characterClassName ??
         cc?.type ??
-        'Kaszt'
+        'Class'
     )
 }
 
@@ -71,6 +105,27 @@ function normalizeSpellSlots(rawSlots) {
     return Array.from(byLevel.values()).sort((a, b) => a.level - b.level)
 }
 
+function calcAbilityModifier(score) {
+    const num = parseOptionalInt(score, null)
+    if (num == null) return 0
+    return Math.floor((num - 10) / 2)
+}
+
+function formatMod(mod) {
+    const num = Number(mod) || 0
+    return num >= 0 ? `+${num}` : `${num}`
+}
+
+function calcProficiencyBonus(level) {
+    const lvl = Math.max(1, Number(level) || 1)
+    return Math.floor((lvl - 1) / 4) + 2
+}
+
+function formatBonusValue(val) {
+    const num = Number(val) || 0
+    return num >= 0 ? `+${num}` : `${num}`
+}
+
 export default function CurrentCharacterPage({
                                                  token,
                                                  characterId,
@@ -85,19 +140,36 @@ export default function CurrentCharacterPage({
     const [character, setCharacter] = useState(null)
     const [savedClasses, setSavedClasses] = useState([])
 
+    const [availableFeats, setAvailableFeats] = useState([])
+    const [selectedFeatIds, setSelectedFeatIds] = useState([])
+    const [featPickerId, setFeatPickerId] = useState('')
+
+    const [availableSpells, setAvailableSpells] = useState([])
+    const [selectedSpellIds, setSelectedSpellIds] = useState([])
+    const [spellPickerId, setSpellPickerId] = useState('')
+    const [openedSpell, setOpenedSpell] = useState(null)
+
     const [name, setName] = useState('')
     const [race, setRace] = useState('')
+    const [alignment, setAlignment] = useState('')
+    const [xp, setXp] = useState('')
+    const [speed, setSpeed] = useState('30 ft')
     const [str, setStr] = useState('')
     const [dex, setDex] = useState('')
     const [con, setCon] = useState('')
     const [inte, setInte] = useState('')
     const [wis, setWis] = useState('')
     const [cha, setCha] = useState('')
+    const [focusedStat, setFocusedStat] = useState(null)
+
     const [backGround, setBackGround] = useState('')
     const [desc, setDesc] = useState('')
     const [currentHp, setCurrentHp] = useState('')
     const [maxHp, setMaxHp] = useState('')
+    const [tempHp, setTempHp] = useState('')
     const [ac, setAc] = useState('')
+
+    const [proficientSaves, setProficientSaves] = useState(() => new Set())
 
     const [classNameInput, setClassNameInput] = useState('')
     const [classLvlInput, setClassLvlInput] = useState('')
@@ -107,10 +179,10 @@ export default function CurrentCharacterPage({
     const [slotCountInput, setSlotCountInput] = useState('')
     const [spellSlots, setSpellSlots] = useState([])
 
-    const [tolt, setTolt] = useState(false)
-    const [mentesFolyamatban, setMentesFolyamatban] = useState(false)
-    const [hiba, setHiba] = useState('')
-    const [siker, setSiker] = useState('')
+    const [loading, setLoading] = useState(false)
+    const [saving, setSaving] = useState(false)
+    const [errorMsg, setErrorMsg] = useState('')
+    const [successMsg, setSuccessMsg] = useState('')
 
     const isNewMode = activeCharacterId == null
 
@@ -122,23 +194,33 @@ export default function CurrentCharacterPage({
         [token]
     )
 
-    function kezeliAuthVagyHiba(err, alapertelmezettUzenet) {
+    function handleAuthOrError(err, fallbackMsg) {
         if (err?.status === 401) {
             onKilepes?.()
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez')
+            setErrorMsg('No permission for this action')
             return
         }
-        setHiba(err?.message || alapertelmezettUzenet)
+        setErrorMsg(err?.message || fallbackMsg)
     }
 
     function resetEmptySheet() {
         setCharacter(null)
         setSavedClasses([])
+        setSelectedFeatIds([])
+        setSelectedSpellIds([])
+        setFeatPickerId('')
+        setSpellPickerId('')
+        setOpenedSpell(null)
+        setProficientSaves(new Set())
+        setFocusedStat(null)
         setName('')
         setRace('')
+        setAlignment('')
+        setXp('')
+        setSpeed('30 ft')
         setStr('')
         setDex('')
         setCon('')
@@ -149,6 +231,7 @@ export default function CurrentCharacterPage({
         setDesc('')
         setCurrentHp('')
         setMaxHp('')
+        setTempHp('')
         setAc('')
         setClassNameInput('')
         setClassLvlInput('')
@@ -163,6 +246,9 @@ export default function CurrentCharacterPage({
         setCharacter(charObj)
         setName(charObj?.name ?? '')
         setRace(charObj?.race ?? '')
+        setAlignment(charObj?.alignment ?? '')
+        setXp(charObj?.xp ?? charObj?.experience ?? '')
+        setSpeed(charObj?.speed ?? '30 ft')
         setStr(charObj?.str ?? '')
         setDex(charObj?.dex ?? '')
         setCon(charObj?.con ?? '')
@@ -174,6 +260,7 @@ export default function CurrentCharacterPage({
         const resolvedMaxHp = charObj?.maxHp ?? ''
         setMaxHp(resolvedMaxHp)
         setCurrentHp(charObj?.currentHp ?? resolvedMaxHp)
+        setTempHp(charObj?.tempHp ?? '')
         setAc(charObj?.ac ?? '')
 
         const directClasses = charObj?.classes ?? charObj?.characterClasses ?? []
@@ -195,14 +282,47 @@ export default function CurrentCharacterPage({
         )
 
         setSpellSlots(normalizeSpellSlots(charObj?.spellSlots))
+
+        const featList = Array.isArray(charObj?.feats) ? charObj.feats : []
+        const spellList = Array.isArray(charObj?.spells) ? charObj.spells : []
+
+        setSelectedFeatIds(
+            featList
+                .map((f) => (typeof f === 'number' ? f : f?.id))
+                .filter((id) => id != null)
+        )
+        setSelectedSpellIds(
+            spellList
+                .map((s) => (typeof s === 'number' ? s : s?.id))
+                .filter((id) => id != null)
+        )
     }
 
-    async function betoltes(targetId) {
-        setTolt(true)
-        setHiba('')
+    async function loadCharacterSheet(targetId) {
+        setLoading(true)
+        setErrorMsg('')
         try {
             const me = await getCurrentUser(token).catch(() => null)
             if (me) setCurrentUser(me)
+
+            const [featsRes, featTemplatesRes, spellsRes, spellTemplatesRes] = await Promise.all([
+                fetch('/api/feats?page=0&size=500', { headers: authHeaders }).catch(() => null),
+                fetch('/api/feats/templates', { headers: authHeaders }).catch(() => null),
+                fetch('/api/spells?page=0&size=500', { headers: authHeaders }).catch(() => null),
+                fetch('/api/spells/templates', { headers: authHeaders }).catch(() => null),
+            ])
+
+            const ownFeats = featsRes && featsRes.ok ? unpackList(await featsRes.json()) : []
+            const templateFeats =
+                featTemplatesRes && featTemplatesRes.ok ? unpackList(await featTemplatesRes.json()) : []
+            setAvailableFeats(mergeUniqueById(ownFeats, templateFeats))
+
+            const ownSpells = spellsRes && spellsRes.ok ? unpackList(await spellsRes.json()) : []
+            const templateSpells =
+                spellTemplatesRes && spellTemplatesRes.ok
+                    ? unpackList(await spellTemplatesRes.json())
+                    : []
+            setAvailableSpells(mergeUniqueById(ownSpells, templateSpells))
 
             if (targetId == null) {
                 resetEmptySheet()
@@ -222,7 +342,7 @@ export default function CurrentCharacterPage({
             }
 
             const classesList =
-                classesRes && classesRes.ok ? kicsomagolLista(await classesRes.json()) : []
+                classesRes && classesRes.ok ? unpackList(await classesRes.json()) : []
 
             if (charRes.ok) {
                 const charData = await charRes.json()
@@ -230,29 +350,29 @@ export default function CurrentCharacterPage({
                 return
             }
 
-            const allChars = kicsomagolLista(await getCharacters(token).catch(() => []))
+            const allChars = unpackList(await getCharacters(token).catch(() => []))
             const found = allChars.find((c) => String(getCharacterId(c)) === String(targetId))
             if (found) {
                 populateFromCharacter(found, classesList, targetId)
                 return
             }
 
-            const err = new Error('Hiba a karakter betöltésekor')
+            const err = new Error('Error loading character')
             err.status = charRes.status
             throw err
         } catch (err) {
-            kezeliAuthVagyHiba(err, 'Nem sikerült betölteni a karakter adatait.')
+            handleAuthOrError(err, 'Failed to load character data.')
         } finally {
-            setTolt(false)
+            setLoading(false)
         }
     }
 
     useEffect(() => {
         const nextId = characterId !== undefined ? characterId : null
         setActiveCharacterId(nextId)
-        setSiker('')
+        setSuccessMsg('')
         setDraftClasses([])
-        betoltes(nextId)
+        loadCharacterSheet(nextId)
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, characterId])
 
@@ -269,20 +389,210 @@ export default function CurrentCharacterPage({
             ? savedLvlSum + draftLvlSum
             : (character?.lvl ?? 1)
 
+    const proficiencyBonus = calcProficiencyBonus(totalClassLvl)
+
+    const selectedFeats = useMemo(() => {
+        const byId = new Map(availableFeats.map((f) => [String(f.id), f]))
+        if (Array.isArray(character?.feats)) {
+            for (const f of character.feats) {
+                if (f?.id != null && !byId.has(String(f.id))) {
+                    byId.set(String(f.id), f)
+                }
+            }
+        }
+        return selectedFeatIds
+            .map((id) => byId.get(String(id)))
+            .filter(Boolean)
+    }, [availableFeats, character?.feats, selectedFeatIds])
+
+    const selectedSpells = useMemo(() => {
+        const byId = new Map(availableSpells.map((s) => [String(s.id), s]))
+        if (Array.isArray(character?.spells)) {
+            for (const s of character.spells) {
+                if (s?.id != null && !byId.has(String(s.id))) {
+                    byId.set(String(s.id), s)
+                }
+            }
+        }
+        return selectedSpellIds
+            .map((id) => byId.get(String(id)))
+            .filter(Boolean)
+    }, [availableSpells, character?.spells, selectedSpellIds])
+
+    const bonusByTarget = useMemo(() => {
+        const map = new Map()
+        for (const feat of selectedFeats) {
+            const list = Array.isArray(feat?.bonuses) ? feat.bonuses : []
+            for (const b of list) {
+                const key = String(b?.target ?? '').trim().toUpperCase()
+                const val = Number(b?.value)
+                if (!key || Number.isNaN(val)) continue
+                map.set(key, (map.get(key) ?? 0) + val)
+            }
+        }
+        return map
+    }, [selectedFeats])
+
+    function getEffectiveStat(rawVal, targetKey) {
+        const base = parseOptionalInt(rawVal, null)
+        const bonus = bonusByTarget.get(targetKey) ?? 0
+        if (base == null) return bonus !== 0 ? Math.min(MAX_STAT_VALUE, Math.max(1, bonus)) : ''
+        return Math.min(MAX_STAT_VALUE, Math.max(1, base + bonus))
+    }
+
+    const effectiveStr = getEffectiveStat(str, 'STR')
+    const effectiveDex = getEffectiveStat(dex, 'DEX')
+    const effectiveCon = getEffectiveStat(con, 'CON')
+    const effectiveInt = getEffectiveStat(inte, 'INT')
+    const effectiveWis = getEffectiveStat(wis, 'WIS')
+    const effectiveCha = getEffectiveStat(cha, 'CHA')
+
+    const strMod = calcAbilityModifier(effectiveStr === '' ? 10 : effectiveStr)
+    const dexMod = calcAbilityModifier(effectiveDex === '' ? 10 : effectiveDex)
+    const conMod = calcAbilityModifier(effectiveCon === '' ? 10 : effectiveCon)
+    const intMod = calcAbilityModifier(effectiveInt === '' ? 10 : effectiveInt)
+    const wisMod = calcAbilityModifier(effectiveWis === '' ? 10 : effectiveWis)
+    const chaMod = calcAbilityModifier(effectiveCha === '' ? 10 : effectiveCha)
+
+    const effectiveAc =
+        ac === '' || ac == null
+            ? 10 + (bonusByTarget.get('AC') ?? 0)
+            : (parseOptionalInt(ac, 10) ?? 10) + (bonusByTarget.get('AC') ?? 0)
+
+    const effectiveMaxHp =
+        maxHp === '' || maxHp == null
+            ? 10 + (bonusByTarget.get('MAX_HP') ?? 0)
+            : (parseOptionalInt(maxHp, 10) ?? 10) + (bonusByTarget.get('MAX_HP') ?? 0)
+
+    useEffect(() => {
+        if (currentHp === '' || currentHp == null) return
+        const parsed = Number(currentHp)
+        if (!Number.isNaN(parsed) && parsed > effectiveMaxHp) {
+            setCurrentHp(effectiveMaxHp)
+        }
+    }, [currentHp, effectiveMaxHp])
+
+    const initiativeBonus = dexMod + (bonusByTarget.get('INITIATIVE') ?? 0)
+    const passivePerception =
+        10 +
+        wisMod +
+        (bonusByTarget.get('PASSIVE_PERCEPTION') ?? bonusByTarget.get('PERCEPTION') ?? 0)
+
+    const totalSlotMax = spellSlots.reduce((sum, s) => sum + s.max, 0)
+    const totalSlotUsed = spellSlots.reduce((sum, s) => sum + s.used, 0)
+
+    const savingThrows = [
+        { code: 'STR', label: 'Strength', mod: strMod, extra: bonusByTarget.get('SAVE_STR') ?? 0 },
+        { code: 'DEX', label: 'Dexterity', mod: dexMod, extra: bonusByTarget.get('SAVE_DEX') ?? 0 },
+        { code: 'CON', label: 'Constitution', mod: conMod, extra: bonusByTarget.get('SAVE_CON') ?? 0 },
+        { code: 'INT', label: 'Intelligence', mod: intMod, extra: bonusByTarget.get('SAVE_INT') ?? 0 },
+        { code: 'WIS', label: 'Wisdom', mod: wisMod, extra: bonusByTarget.get('SAVE_WIS') ?? 0 },
+        { code: 'CHA', label: 'Charisma', mod: chaMod, extra: bonusByTarget.get('SAVE_CHA') ?? 0 },
+    ]
+
+    function handleStatBlur(code, rawVal, setter) {
+        setFocusedStat((prev) => (prev === code ? null : prev))
+        if (rawVal === '' || rawVal == null) return
+        setter(clampStatScore(rawVal, MAX_STAT_VALUE))
+    }
+
+    function handleCurrentHpChange(val) {
+        if (val === '') {
+            setCurrentHp('')
+            return
+        }
+        const num = Number(val)
+        if (Number.isNaN(num)) return
+        setCurrentHp(Math.min(effectiveMaxHp, Math.max(0, Math.trunc(num))))
+    }
+
+    function handleCurrentHpBlur() {
+        if (currentHp === '' || currentHp == null) return
+        setCurrentHp(clampHpValue(currentHp, effectiveMaxHp))
+    }
+
+    function handleShortRest() {
+        setErrorMsg('')
+        setTempHp(0)
+        setCurrentHp((prev) => {
+            if (prev === '' || prev == null) return effectiveMaxHp
+            return Math.min(effectiveMaxHp, Math.max(0, Number(prev) || 0))
+        })
+
+        const classNamesLower = [
+            ...savedClasses.map((c) => String(c.name ?? '').toLowerCase()),
+            ...draftClasses.map((d) => String(d.name ?? '').toLowerCase()),
+        ]
+        const isPureWarlock =
+            classNamesLower.length > 0 &&
+            classNamesLower.every((n) => n.includes('warlock'))
+
+        if (isPureWarlock) {
+            setSpellSlots((prev) => prev.map((slot) => ({ ...slot, used: 0 })))
+            setSuccessMsg('Short rest taken: Temp HP cleared and Pact slots restored.')
+        } else {
+            setSuccessMsg('Short rest taken: Temp HP cleared.')
+        }
+    }
+
+    function handleLongRest() {
+        setErrorMsg('')
+        setCurrentHp(effectiveMaxHp)
+        setTempHp(0)
+        setSpellSlots((prev) => prev.map((slot) => ({ ...slot, used: 0 })))
+        setSuccessMsg('Long rest taken: HP restored to max, Temp HP cleared, and spell slots restored.')
+    }
+
+    function handleToggleSaveProficiency(code) {
+        setProficientSaves((prev) => {
+            const next = new Set(prev)
+            if (next.has(code)) next.delete(code)
+            else next.add(code)
+            return next
+        })
+    }
+
+    function handleAddFeat() {
+        if (!featPickerId) return
+        const numericId = Number(featPickerId)
+        if (Number.isNaN(numericId)) return
+        setSelectedFeatIds((prev) => (prev.includes(numericId) ? prev : [...prev, numericId]))
+        setFeatPickerId('')
+    }
+
+    function handleRemoveFeat(idToRemove) {
+        setSelectedFeatIds((prev) => prev.filter((id) => String(id) !== String(idToRemove)))
+    }
+
+    function handleAddSpell() {
+        if (!spellPickerId) return
+        const numericId = Number(spellPickerId)
+        if (Number.isNaN(numericId)) return
+        setSelectedSpellIds((prev) => (prev.includes(numericId) ? prev : [...prev, numericId]))
+        setSpellPickerId('')
+    }
+
+    function handleRemoveSpell(idToRemove) {
+        setSelectedSpellIds((prev) => prev.filter((id) => String(id) !== String(idToRemove)))
+        if (openedSpell && String(openedSpell.id) === String(idToRemove)) {
+            setOpenedSpell(null)
+        }
+    }
+
     function handleAddSpellSlot() {
         const parsedLvl = parseOptionalInt(slotLvlInput, null)
         const parsedCount = parseOptionalInt(slotCountInput, null)
 
         if (parsedLvl == null || parsedLvl < 1 || parsedLvl > 9) {
-            setHiba('A spell slot szintje 1 és 9 között legyen.')
+            setErrorMsg('Spell slot level must be between 1 and 9.')
             return
         }
         if (parsedCount == null || parsedCount < 0) {
-            setHiba('A spell slot darabszáma legalább 0 legyen.')
+            setErrorMsg('Spell slot count must be 0 or greater.')
             return
         }
 
-        setHiba('')
+        setErrorMsg('')
         setSpellSlots((prev) => {
             if (parsedCount === 0) {
                 return prev.filter((slot) => slot.level !== parsedLvl)
@@ -332,11 +642,11 @@ export default function CurrentCharacterPage({
     function handleAddDraftClass() {
         const trimmed = classNameInput.trim()
         if (!trimmed) {
-            setHiba('Add meg a kaszt nevét.')
+            setErrorMsg('Enter a class name.')
             return
         }
         const parsedLvl = Math.max(1, parseOptionalInt(classLvlInput, 1) ?? 1)
-        setHiba('')
+        setErrorMsg('')
         setDraftClasses((prev) => [
             ...prev,
             {
@@ -357,9 +667,9 @@ export default function CurrentCharacterPage({
         const classId = getClassId(cc)
         if (!classId || activeCharacterId == null) return
 
-        setHiba('')
-        setSiker('')
-        setMentesFolyamatban(true)
+        setErrorMsg('')
+        setSuccessMsg('')
+        setSaving(true)
         try {
             const res = await fetch(`/api/character-classes/${classId}`, {
                 method: 'DELETE',
@@ -370,29 +680,29 @@ export default function CurrentCharacterPage({
                 return
             }
             if (res.status === 403) {
-                setHiba('Nincs jogosultságod törölni ezt a kasztot (403 Forbidden).')
+                setErrorMsg('No permission to delete this class (403 Forbidden).')
                 return
             }
             if (!res.ok) {
-                const err = new Error('Hiba a kaszt törlésekor')
+                const err = new Error('Error deleting class')
                 err.status = res.status
                 throw err
             }
-            setSiker('Kaszt eltávolítva.')
-            await betoltes(activeCharacterId)
+            setSuccessMsg('Class removed.')
+            await loadCharacterSheet(activeCharacterId)
         } catch (err) {
-            kezeliAuthVagyHiba(err, 'Nem sikerült törölni a kasztot.')
+            handleAuthOrError(err, 'Failed to delete class.')
         } finally {
-            setMentesFolyamatban(false)
+            setSaving(false)
         }
     }
 
-    async function mentModositottKasztokat(targetCharacterId) {
+    async function saveModifiedClasses(targetCharacterId) {
         let forbiddenOccurred = false
         for (const cc of savedClasses) {
             const trimmedName = String(cc.name ?? '').trim()
             if (!trimmedName) {
-                throw new Error('A mentett kaszt neve nem lehet üres.')
+                throw new Error('Saved class name cannot be empty.')
             }
             const normalizedLvl = Math.max(1, parseOptionalInt(cc.lvl, 1) ?? 1)
             const changed =
@@ -456,14 +766,14 @@ export default function CurrentCharacterPage({
                         continue
                     }
                     if (!postRes.ok) {
-                        const err = new Error('Hiba a kaszt frissítésekor')
+                        const err = new Error('Error updating class')
                         err.status = postRes.status
                         throw err
                     }
                     continue
                 }
 
-                const err = new Error('Hiba a kaszt módosításakor')
+                const err = new Error('Error updating class')
                 err.status = putRes.status
                 throw err
             }
@@ -471,7 +781,7 @@ export default function CurrentCharacterPage({
         return { ok: true, forbidden: forbiddenOccurred }
     }
 
-    async function mentUjKasztokat(targetCharacterId, classesToSave) {
+    async function saveNewClasses(targetCharacterId, classesToSave) {
         let forbiddenOccurred = false
         for (const dc of classesToSave) {
             const trimmedName = String(dc.name ?? '').trim()
@@ -495,7 +805,7 @@ export default function CurrentCharacterPage({
                 continue
             }
             if (!ccRes.ok) {
-                const err = new Error('Hiba a kaszt mentésekor')
+                const err = new Error('Error saving class')
                 err.status = ccRes.status
                 throw err
             }
@@ -505,12 +815,12 @@ export default function CurrentCharacterPage({
 
     async function handleSaveCharacter(e) {
         e.preventDefault()
-        setHiba('')
-        setSiker('')
+        setErrorMsg('')
+        setSuccessMsg('')
 
         const trimmedName = name.trim()
         if (!trimmedName) {
-            setHiba('Add meg a karakter nevét.')
+            setErrorMsg('Enter a character name.')
             return
         }
 
@@ -520,7 +830,7 @@ export default function CurrentCharacterPage({
             (typeof character?.user === 'number' ? character.user : currentUser?.id)
 
         if (ownerId == null) {
-            setHiba('Nem sikerült azonosítani a bejelentkezett felhasználót.')
+            setErrorMsg('Failed to identify the logged-in user.')
             return
         }
 
@@ -546,11 +856,12 @@ export default function CurrentCharacterPage({
                 : (character?.lvl ?? 1)
 
         const resolvedMaxHp = parseOptionalInt(maxHp, 10) ?? 10
-        const resolvedCurrentHp = isNewMode
+        const rawCurrentHp = isNewMode
             ? resolvedMaxHp
             : currentHp === '' || currentHp == null
                 ? resolvedMaxHp
                 : (parseOptionalInt(currentHp, resolvedMaxHp) ?? resolvedMaxHp)
+        const resolvedCurrentHp = clampHpValue(rawCurrentHp, effectiveMaxHp)
 
         const normalizedSlots = normalizeSpellSlots(spellSlots)
 
@@ -558,12 +869,12 @@ export default function CurrentCharacterPage({
             name: trimmedName,
             race: race.trim() || null,
             lvl: finalLvl,
-            str: parseOptionalInt(str),
-            dex: parseOptionalInt(dex),
-            con: parseOptionalInt(con),
-            inte: parseOptionalInt(inte),
-            wis: parseOptionalInt(wis),
-            cha: parseOptionalInt(cha),
+            str: str === '' ? null : clampStatScore(str, MAX_STAT_VALUE),
+            dex: dex === '' ? null : clampStatScore(dex, MAX_STAT_VALUE),
+            con: con === '' ? null : clampStatScore(con, MAX_STAT_VALUE),
+            inte: inte === '' ? null : clampStatScore(inte, MAX_STAT_VALUE),
+            wis: wis === '' ? null : clampStatScore(wis, MAX_STAT_VALUE),
+            cha: cha === '' ? null : clampStatScore(cha, MAX_STAT_VALUE),
             backGround: backGround.trim() || null,
             desc: desc.trim() || null,
             currentHp: resolvedCurrentHp,
@@ -571,18 +882,20 @@ export default function CurrentCharacterPage({
             ac: parseOptionalInt(ac, 10),
             user: Number(ownerId),
             spellSlots: normalizedSlots,
+            feats: selectedFeatIds.map(Number),
+            spells: selectedSpellIds.map(Number),
         }
 
-        setMentesFolyamatban(true)
+        setSaving(true)
         try {
             if (isNewMode) {
-                const ujKarakter = await createCharacter(token, payload)
-                const kimenet = ujKarakter?.character ?? ujKarakter
-                const createdId = getCharacterId(kimenet)
+                const createdChar = await createCharacter(token, payload)
+                const output = createdChar?.character ?? createdChar
+                const createdId = getCharacterId(output)
 
                 let classForbidden = false
                 if (createdId != null && classesToPersist.length > 0) {
-                    const resObj = await mentUjKasztokat(createdId, classesToPersist)
+                    const resObj = await saveNewClasses(createdId, classesToPersist)
                     if (!resObj.ok) return
                     classForbidden = resObj.forbidden
                 }
@@ -592,15 +905,15 @@ export default function CurrentCharacterPage({
                 setClassLvlInput('')
                 if (createdId != null) {
                     setActiveCharacterId(createdId)
-                    onCharacterCreated?.(createdId, kimenet)
-                    setSiker(
+                    onCharacterCreated?.(createdId, output)
+                    setSuccessMsg(
                         classForbidden
-                            ? 'Új karakter létrehozva, de a kasztok mentéséhez nincs jogosultság (403).'
-                            : 'Új karakter létrehozva.'
+                            ? 'Character created, but no permission to save classes (403).'
+                            : 'Character created.'
                     )
-                    await betoltes(createdId)
+                    await loadCharacterSheet(createdId)
                 } else {
-                    setSiker('Új karakter létrehozva.')
+                    setSuccessMsg('Character created.')
                 }
             } else {
                 const res = await fetch(`/api/characters/${activeCharacterId}`, {
@@ -614,17 +927,17 @@ export default function CurrentCharacterPage({
                     return
                 }
                 if (!res.ok) {
-                    const err = new Error('Hiba a karakter mentésekor')
+                    const err = new Error('Error saving character')
                     err.status = res.status
                     throw err
                 }
 
-                const updObj = await mentModositottKasztokat(activeCharacterId)
+                const updObj = await saveModifiedClasses(activeCharacterId)
                 if (!updObj.ok) return
 
                 let newObj = { ok: true, forbidden: false }
                 if (classesToPersist.length > 0) {
-                    newObj = await mentUjKasztokat(activeCharacterId, classesToPersist)
+                    newObj = await saveNewClasses(activeCharacterId, classesToPersist)
                     if (!newObj.ok) return
                 }
 
@@ -632,28 +945,33 @@ export default function CurrentCharacterPage({
                 setDraftClasses([])
                 setClassNameInput('')
                 setClassLvlInput('')
-                setSiker(
+                setSuccessMsg(
                     anyForbidden
-                        ? 'Karakterlap mentve, de legalább egy kaszt módosításához/mentéséhez nincs jogosultság (403).'
-                        : 'Karakterlap, kasztok és spell slotok sikeresen mentve.'
+                        ? 'Character sheet saved, but no permission for at least one class change (403).'
+                        : 'Character sheet, classes, feats, spells, and spell slots saved.'
                 )
-                await betoltes(activeCharacterId)
+                await loadCharacterSheet(activeCharacterId)
             }
         } catch (err) {
-            kezeliAuthVagyHiba(err, 'Nem sikerült menteni a karaktert.')
+            handleAuthOrError(err, 'Failed to save character.')
         } finally {
-            setMentesFolyamatban(false)
+            setSaving(false)
         }
     }
 
     const abilities = [
-        { label: 'ERŐ', value: str, setter: setStr },
-        { label: 'ÜGYESSÉG', value: dex, setter: setDex },
-        { label: 'ÁLLÓKÉPESSÉG', value: con, setter: setCon },
-        { label: 'INTELLIGENCIA', value: inte, setter: setInte },
-        { label: 'BÖLCSESSÉG', value: wis, setter: setWis },
-        { label: 'KARIZMA', value: cha, setter: setCha },
+        { code: 'STR', label: 'STRENGTH', effectiveValue: effectiveStr, rawValue: str, setter: setStr, mod: strMod },
+        { code: 'DEX', label: 'DEXTERITY', effectiveValue: effectiveDex, rawValue: dex, setter: setDex, mod: dexMod },
+        { code: 'CON', label: 'CONSTITUTION', effectiveValue: effectiveCon, rawValue: con, setter: setCon, mod: conMod },
+        { code: 'INT', label: 'INTELLIGENCE', effectiveValue: effectiveInt, rawValue: inte, setter: setInte, mod: intMod },
+        { code: 'WIS', label: 'WISDOM', effectiveValue: effectiveWis, rawValue: wis, setter: setWis, mod: wisMod },
+        { code: 'CHA', label: 'CHARISMA', effectiveValue: effectiveCha, rawValue: cha, setter: setCha, mod: chaMod },
     ]
+
+    const allClassNamesText = [
+        ...savedClasses.map((c) => `${c.name} ${c.lvl}`),
+        ...draftClasses.map((d) => `${d.name} ${d.lvl}`),
+    ].join(', ')
 
     return (
         <div className="dnd-lap-oldal">
@@ -661,62 +979,89 @@ export default function CurrentCharacterPage({
                 <div>
                     <h1>
                         {isNewMode
-                            ? 'Új karakter'
+                            ? 'New Character'
                             : character?.name
-                                ? `${character.name} – Módosítás`
-                                : 'Karakterlap'}
+                                ? `${character.name} – Character Sheet`
+                                : 'Character Sheet'}
                     </h1>
                     {currentUser && (
                         <span>
-                            Bejelentkezve: <strong>{currentUser.username}</strong> (ID: {currentUser.id})
+                            Player: <strong>{currentUser.username}</strong> (ID: {currentUser.id})
                         </span>
                     )}
                 </div>
                 <div className="dnd-lap-gombok">
+                    <button type="button" onClick={handleShortRest} disabled={loading || saving}>
+                        Short Rest
+                    </button>
+                    <button type="button" onClick={handleLongRest} disabled={loading || saving}>
+                        Long Rest
+                    </button>
                     {onVissza && (
                         <button type="button" onClick={onVissza}>
-                            Vissza a karakterekhez
+                            Back to Characters
                         </button>
                     )}
                     <button type="button" onClick={onKilepes}>
-                        Kilépés
+                        Logout
                     </button>
                 </div>
             </div>
 
-            {hiba && <p className="dnd-hiba">{hiba}</p>}
-            {siker && <p className="dnd-keretes-blokk">{siker}</p>}
+            {errorMsg && <p className="dnd-hiba">{errorMsg}</p>}
+            {successMsg && <p className="dnd-keretes-blokk dnd-siker-sav">{successMsg}</p>}
 
-            {tolt ? (
-                <p className="dnd-keretes-blokk">Karakter betöltése...</p>
+            {loading ? (
+                <p className="dnd-keretes-blokk">Loading character...</p>
             ) : !isNewMode && !character ? (
-                <p className="dnd-keretes-blokk">A kiválasztott karakter nem található.</p>
+                <p className="dnd-keretes-blokk">Character not found.</p>
             ) : (
                 <form className="dnd-karakterlap" onSubmit={handleSaveCharacter}>
+                    {/* Top Character Header */}
                     <div className="dnd-lap-top">
                         <div className="dnd-nev-doboz">
                             <input
-                                className="dnd-lap-input"
-                                style={{ fontSize: '1.15rem', fontWeight: 700 }}
+                                className="dnd-lap-input dnd-karakter-nev-input"
+                                placeholder="Character Name"
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
                                 required
                             />
-                            <span className="dnd-felirat">KARAKTER NÉV</span>
+                            <span className="dnd-felirat">CHARACTER NAME</span>
                         </div>
 
                         <div className="dnd-meta-racs">
                             <div className="dnd-meta-mezo">
-                                <span className="dnd-felirat">KARAKTER SZINT</span>
-                                <span style={{ fontWeight: 700, padding: '2px 4px' }}>
-                                    {totalClassLvl} lvl
+                                <span className="dnd-felirat">CLASS & LEVEL</span>
+                                <span className="dnd-meta-szamitott">
+                                    {allClassNamesText
+                                        ? `${allClassNamesText} (Total: ${totalClassLvl})`
+                                        : `LVL ${totalClassLvl}`}
                                 </span>
                             </div>
 
                             <div className="dnd-meta-mezo">
-                                <span className="dnd-felirat">FAJ</span>
+                                <span className="dnd-felirat">BACKGROUND</span>
                                 <input
                                     className="dnd-lap-input"
+                                    placeholder="Background"
+                                    value={backGround}
+                                    onChange={(e) => setBackGround(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="dnd-meta-mezo">
+                                <span className="dnd-felirat">PLAYER NAME</span>
+                                <span className="dnd-meta-szamitott">
+                                    {currentUser?.username ?? '—'}
+                                </span>
+                            </div>
+
+                            <div className="dnd-meta-mezo">
+                                <span className="dnd-felirat">RACE</span>
+                                <input
+                                    className="dnd-lap-input"
+                                    placeholder="Race"
                                     value={race}
                                     onChange={(e) => setRace(e.target.value)}
                                     required
@@ -724,130 +1069,202 @@ export default function CurrentCharacterPage({
                             </div>
 
                             <div className="dnd-meta-mezo">
-                                <span className="dnd-felirat">HÁTTÉR</span>
+                                <span className="dnd-felirat">ALIGNMENT</span>
                                 <input
                                     className="dnd-lap-input"
-                                    value={backGround}
-                                    onChange={(e) => setBackGround(e.target.value)}
+                                    placeholder="Alignment"
+                                    value={alignment}
+                                    onChange={(e) => setAlignment(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="dnd-meta-mezo">
+                                <span className="dnd-felirat">EXPERIENCE POINTS</span>
+                                <input
+                                    type="number"
+                                    className="dnd-lap-input"
+                                    placeholder="0"
+                                    value={xp}
+                                    onChange={(e) => setXp(e.target.value)}
                                 />
                             </div>
                         </div>
                     </div>
 
+                    {/* 3-Column Character Sheet */}
                     <div className="dnd-fo-racs">
+                        {/* Left Column: Abilities + Proficiency Bonus + Passive Perception */}
                         <div className="dnd-tulajdonsag-oszlop">
-                            {abilities.map((ab) => (
-                                <div className="dnd-kocka" key={ab.label}>
-                                    <span className="dnd-felirat">{ab.label}</span>
-                                    <input
-                                        type="number"
-                                        className="dnd-lap-input dnd-kocka-input"
-                                        value={ab.value}
-                                        onChange={(e) => ab.setter(e.target.value)}
-                                    />
-                                </div>
-                            ))}
+                            <div className="dnd-kocka dnd-kocka-szamitott">
+                                <span className="dnd-felirat">PROFICIENCY BONUS</span>
+                                <strong className="dnd-mod-karika">+{proficiencyBonus}</strong>
+                            </div>
+
+                            {abilities.map((ab) => {
+                                const isFocused = focusedStat === ab.code
+                                const displayValue = isFocused
+                                    ? ab.rawValue
+                                    : ab.rawValue === ''
+                                        ? ab.effectiveValue
+                                        : ab.effectiveValue
+
+                                return (
+                                    <div className="dnd-kocka" key={ab.label}>
+                                        <span className="dnd-felirat">{ab.label}</span>
+                                        <span className="dnd-mod-karika">{formatMod(ab.mod)}</span>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            max={MAX_STAT_VALUE}
+                                            placeholder="10"
+                                            className="dnd-lap-input dnd-kocka-input"
+                                            value={displayValue}
+                                            onFocus={() => setFocusedStat(ab.code)}
+                                            onChange={(e) => ab.setter(e.target.value)}
+                                            onBlur={() => handleStatBlur(ab.code, ab.rawValue, ab.setter)}
+                                        />
+                                    </div>
+                                )
+                            })}
+
+                            <div className="dnd-kocka dnd-kocka-szamitott">
+                                <span className="dnd-felirat">PASSIVE PERCEPTION</span>
+                                <strong className="dnd-mod-karika">{passivePerception}</strong>
+                            </div>
                         </div>
 
+                        {/* Middle Column: AC / Initiative / Speed + HP + Saving Throws + Classes + Spells & Slots */}
                         <div className="dnd-kozep-oszlop">
-                            <div className="dnd-harci-sor">
+                            <div className="dnd-harci-sor-harom">
                                 <div className="dnd-kocka dnd-kocka-kicsi">
+                                    <span className="dnd-felirat">ARMOR CLASS</span>
                                     <input
                                         type="number"
+                                        placeholder="10"
                                         className="dnd-lap-input dnd-kocka-input"
-                                        value={ac}
+                                        value={ac === '' ? '' : effectiveAc}
                                         onChange={(e) => setAc(e.target.value)}
                                         required
                                     />
-                                    <span className="dnd-felirat">VÉDELMI OSZTÁLY (AC)</span>
+                                </div>
+
+                                <div className="dnd-kocka dnd-kocka-kicsi dnd-kocka-szamitott">
+                                    <span className="dnd-felirat">INITIATIVE</span>
+                                    <strong className="dnd-kocka-szam">
+                                        {formatMod(initiativeBonus)}
+                                    </strong>
                                 </div>
 
                                 <div className="dnd-kocka dnd-kocka-kicsi">
+                                    <span className="dnd-felirat">SPEED</span>
                                     <input
-                                        type="number"
-                                        className="dnd-lap-input dnd-kocka-input"
-                                        value={maxHp}
-                                        onChange={(e) => setMaxHp(e.target.value)}
-                                        required
+                                        type="text"
+                                        placeholder="30 ft"
+                                        className="dnd-lap-input dnd-kocka-input dnd-sebesseg-input"
+                                        value={speed}
+                                        onChange={(e) => setSpeed(e.target.value)}
                                     />
-                                    <span className="dnd-felirat">MAX HP</span>
                                 </div>
                             </div>
 
-                            {!isNewMode && (
-                                <div className="dnd-kocka dnd-kocka-kicsi">
+                            <div className="dnd-keretes-blokk dnd-hp-blokk">
+                                <div className="dnd-hp-sor">
+                                    <span className="dnd-felirat">HIT POINT MAXIMUM</span>
                                     <input
                                         type="number"
-                                        className="dnd-lap-input dnd-kocka-input"
-                                        value={currentHp}
-                                        onChange={(e) => setCurrentHp(e.target.value)}
+                                        placeholder="10"
+                                        className="dnd-lap-input dnd-hp-mini-input"
+                                        value={maxHp === '' ? '' : effectiveMaxHp}
+                                        onChange={(e) => setMaxHp(e.target.value)}
+                                        required
                                     />
-                                    <span className="dnd-felirat">JELENLEGI HP</span>
                                 </div>
-                            )}
 
+                                <div className="dnd-hp-fo">
+                                    <span className="dnd-felirat">CURRENT HIT POINTS</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={effectiveMaxHp}
+                                        placeholder={String(effectiveMaxHp || 10)}
+                                        className="dnd-lap-input dnd-hp-nagy-input"
+                                        value={currentHp}
+                                        onChange={(e) => handleCurrentHpChange(e.target.value)}
+                                        onBlur={handleCurrentHpBlur}
+                                    />
+                                </div>
+
+                                <div className="dnd-hp-sor dnd-hp-temp-sor">
+                                    <span className="dnd-felirat">TEMPORARY HIT POINTS</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        placeholder="0"
+                                        className="dnd-lap-input dnd-hp-mini-input"
+                                        value={tempHp}
+                                        onChange={(e) => setTempHp(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Dedicated Saving Throws Box */}
                             <div className="dnd-keretes-blokk">
-                                <h2 className="dnd-blokk-cim">KASZTOK (CHARACTERCLASS)</h2>
-                                <div
-                                    style={{
-                                        display: 'grid',
-                                        gridTemplateColumns: '1fr 80px auto',
-                                        gap: '8px',
-                                        alignItems: 'end',
-                                        marginBottom: '6px',
-                                    }}
-                                >
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '2px',
-                                            borderBottom: '1px solid #444',
-                                            paddingBottom: '2px',
-                                        }}
-                                    >
-                                        <span className="dnd-felirat">KASZT NÉV</span>
-                                        <input
-                                            type="text"
-                                            className="dnd-lap-input"
-                                            value={classNameInput}
-                                            onChange={(e) => setClassNameInput(e.target.value)}
-                                        />
-                                    </div>
+                                <h2 className="dnd-blokk-cim">SAVING THROWS</h2>
+                                <ul className="dnd-elem-lista">
+                                    {savingThrows.map((st) => {
+                                        const isProf = proficientSaves.has(st.code)
+                                        const totalSave =
+                                            st.mod + (isProf ? proficiencyBonus : 0) + st.extra
+                                        return (
+                                            <li key={st.code} className="dnd-elem-sor">
+                                                <label
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '8px',
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isProf}
+                                                        onChange={() => handleToggleSaveProficiency(st.code)}
+                                                    />
+                                                    <strong>{formatMod(totalSave)}</strong>
+                                                    <span>{st.label}</span>
+                                                </label>
+                                            </li>
+                                        )
+                                    })}
+                                </ul>
+                            </div>
 
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '2px',
-                                            borderBottom: '1px solid #444',
-                                            paddingBottom: '2px',
-                                        }}
-                                    >
-                                        <span className="dnd-felirat">LVL</span>
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            className="dnd-lap-input"
-                                            style={{ textAlign: 'center' }}
-                                            value={classLvlInput}
-                                            onChange={(e) => setClassLvlInput(e.target.value)}
-                                        />
-                                    </div>
-
-                                    <button type="button" onClick={handleAddDraftClass}>
-                                        Felvesz
+                            {/* Classes Block */}
+                            <div className="dnd-keretes-blokk">
+                                <h2 className="dnd-blokk-cim">CLASSES & LEVELS</h2>
+                                <div className="dnd-kaszt-sor">
+                                    <input
+                                        type="text"
+                                        placeholder="Class name"
+                                        className="dnd-lap-input"
+                                        value={classNameInput}
+                                        onChange={(e) => setClassNameInput(e.target.value)}
+                                    />
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        placeholder="LVL"
+                                        className="dnd-lap-input dnd-kaszt-lvl-input"
+                                        value={classLvlInput}
+                                        onChange={(e) => setClassLvlInput(e.target.value)}
+                                    />
+                                    <button type="button" className="dnd-mini-btn" onClick={handleAddDraftClass}>
+                                        Add
                                     </button>
                                 </div>
 
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        justifyContent: 'flex-end',
-                                        fontSize: '0.75rem',
-                                    }}
-                                >
-                                    <span className="dnd-felirat">ÖSSZ: {totalClassLvl} LVL</span>
+                                <div className="dnd-osszeg-sor">
+                                    <span className="dnd-felirat">TOTAL LEVEL: {totalClassLvl}</span>
                                 </div>
 
                                 {savedClasses.length > 0 && (
@@ -869,8 +1286,7 @@ export default function CurrentCharacterPage({
                                                 <input
                                                     type="number"
                                                     min="1"
-                                                    className="dnd-lap-input"
-                                                    style={{ width: '64px', textAlign: 'center' }}
+                                                    className="dnd-lap-input dnd-kaszt-lvl-input"
                                                     value={cc.lvl}
                                                     onChange={(e) =>
                                                         handleUpdateSavedClassField(
@@ -882,10 +1298,11 @@ export default function CurrentCharacterPage({
                                                 />
                                                 <button
                                                     type="button"
+                                                    className="dnd-mini-btn"
                                                     onClick={() => handleDeleteSavedClass(cc)}
-                                                    disabled={mentesFolyamatban}
+                                                    disabled={saving}
                                                 >
-                                                    Törlés
+                                                    Delete
                                                 </button>
                                             </li>
                                         ))}
@@ -911,8 +1328,7 @@ export default function CurrentCharacterPage({
                                                 <input
                                                     type="number"
                                                     min="1"
-                                                    className="dnd-lap-input"
-                                                    style={{ width: '64px', textAlign: 'center' }}
+                                                    className="dnd-lap-input dnd-kaszt-lvl-input"
                                                     value={dc.lvl}
                                                     onChange={(e) =>
                                                         handleUpdateDraftClassField(
@@ -924,6 +1340,7 @@ export default function CurrentCharacterPage({
                                                 />
                                                 <button
                                                     type="button"
+                                                    className="dnd-mini-btn"
                                                     onClick={() => handleRemoveDraftClass(dc.tempId)}
                                                 >
                                                     X
@@ -933,116 +1350,56 @@ export default function CurrentCharacterPage({
                                     </ul>
                                 )}
                             </div>
-                        </div>
 
-                        <div className="dnd-jobb-oszlop">
+                            {/* Spells & Spell Slots */}
                             <div className="dnd-keretes-blokk">
-                                <h2 className="dnd-blokk-cim">KARAKTER LEÍRÁS</h2>
-                                <textarea
-                                    className="dnd-lap-textarea"
-                                    value={desc}
-                                    onChange={(e) => setDesc(e.target.value)}
-                                />
-                                <span className="dnd-lap-lab">JELLEMZŐK ÉS JEGYZETEK</span>
-                            </div>
+                                <h2 className="dnd-blokk-cim">SPELLS & SPELL SLOTS</h2>
 
-                            <div className="dnd-keretes-blokk">
-                                <h2 className="dnd-blokk-cim">SPELL SLOT</h2>
-
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        marginBottom: '10px',
-                                    }}
-                                >
+                                <div className="dnd-slot-form">
                                     <input
                                         type="number"
                                         min="1"
                                         max="9"
                                         placeholder="LVL"
                                         aria-label="LVL"
-                                        className="dnd-lap-input"
-                                        style={{ width: '58px', textAlign: 'center', padding: '3px 4px' }}
+                                        className="dnd-lap-input dnd-slot-input"
                                         value={slotLvlInput}
                                         onChange={(e) => setSlotLvlInput(e.target.value)}
                                     />
-
                                     <input
                                         type="number"
                                         min="0"
-                                        placeholder="DB"
-                                        aria-label="DB"
-                                        className="dnd-lap-input"
-                                        style={{ width: '58px', textAlign: 'center', padding: '3px 4px' }}
+                                        placeholder="CNT"
+                                        aria-label="CNT"
+                                        className="dnd-lap-input dnd-slot-input"
                                         value={slotCountInput}
                                         onChange={(e) => setSlotCountInput(e.target.value)}
                                     />
-
-                                    <button
-                                        type="button"
-                                        style={{
-                                            padding: '3px 8px',
-                                            fontSize: '0.8rem',
-                                            lineHeight: 1.2,
-                                        }}
-                                        onClick={handleAddSpellSlot}
-                                    >
-                                        add
+                                    <button type="button" className="dnd-mini-btn" onClick={handleAddSpellSlot}>
+                                        Add
                                     </button>
+                                    <span className="dnd-slot-osszesito">
+                                        Used: {totalSlotUsed}/{totalSlotMax}
+                                    </span>
                                 </div>
 
                                 {spellSlots.length > 0 && (
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '8px',
-                                        }}
-                                    >
+                                    <div className="dnd-slot-lista">
                                         {spellSlots.map((slot) => (
-                                            <div
-                                                key={slot.level}
-                                                style={{
-                                                    display: 'flex',
-                                                    flexDirection: 'column',
-                                                    gap: '4px',
-                                                    paddingBottom: '6px',
-                                                    borderBottom: '1px dashed #555',
-                                                }}
-                                            >
-                                                <div
-                                                    style={{
-                                                        display: 'flex',
-                                                        justifyContent: 'space-between',
-                                                        alignItems: 'center',
-                                                    }}
-                                                >
-                        <span className="dnd-felirat">
-                            {slot.level}. SZINT ({slot.used}/{slot.max})
-                        </span>
+                                            <div key={slot.level} className="dnd-slot-sor">
+                                                <div className="dnd-slot-sor-fej">
+                                                    <span className="dnd-felirat">
+                                                        LEVEL {slot.level} ({slot.used}/{slot.max})
+                                                    </span>
                                                     <button
                                                         type="button"
-                                                        style={{
-                                                            padding: '1px 6px',
-                                                            fontSize: '0.72rem',
-                                                            lineHeight: 1.2,
-                                                        }}
+                                                        className="dnd-mini-btn"
                                                         onClick={() => handleRemoveSpellSlotLevel(slot.level)}
                                                     >
                                                         X
                                                     </button>
                                                 </div>
-
-                                                <div
-                                                    style={{
-                                                        display: 'flex',
-                                                        flexWrap: 'wrap',
-                                                        gap: '6px',
-                                                        alignItems: 'center',
-                                                    }}
-                                                >
+                                                <div className="dnd-slot-pipak">
                                                     {Array.from({ length: slot.max }, (_, index) => {
                                                         const isChecked = index < slot.used
                                                         return (
@@ -1050,7 +1407,7 @@ export default function CurrentCharacterPage({
                                                                 key={index}
                                                                 type="checkbox"
                                                                 checked={isChecked}
-                                                                aria-label={`${slot.level}. szintű spell slot ${index + 1}`}
+                                                                aria-label={`Level ${slot.level} spell slot ${index + 1}`}
                                                                 onChange={() =>
                                                                     handleToggleSpellSlotCheckbox(
                                                                         slot.level,
@@ -1066,17 +1423,184 @@ export default function CurrentCharacterPage({
                                         ))}
                                     </div>
                                 )}
+
+                                <div className="dnd-al-szekcio">
+                                    <span className="dnd-felirat">SPELLS</span>
+                                    <div className="dnd-picker-sor">
+                                        <select
+                                            className="dnd-lap-select"
+                                            value={spellPickerId}
+                                            onChange={(e) => setSpellPickerId(e.target.value)}
+                                        >
+                                            <option value="">-- Add spell --</option>
+                                            {availableSpells.map((sp) => (
+                                                <option key={sp.id} value={String(sp.id)}>
+                                                    {sp.name} ({sp.spellLevel === 0 ? 'Cantrip' : `LVL ${sp.spellLevel}`})
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <button type="button" className="dnd-mini-btn" onClick={handleAddSpell}>
+                                            Add
+                                        </button>
+                                    </div>
+
+                                    {selectedSpells.length === 0 ? (
+                                        <p className="dnd-ures-szoveg">No spells assigned.</p>
+                                    ) : (
+                                        <ul className="dnd-elem-lista">
+                                            {selectedSpells.map((sp) => (
+                                                <li key={sp.id} className="dnd-elem-sor">
+                                                    <button
+                                                        type="button"
+                                                        className="dnd-link-gomb"
+                                                        onClick={() => setOpenedSpell(sp)}
+                                                    >
+                                                        {sp.name}{' '}
+                                                        <span>
+                                                            ({sp.spellLevel === 0 ? 'Cantrip' : `LVL ${sp.spellLevel}`})
+                                                        </span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="dnd-mini-btn"
+                                                        onClick={() => handleRemoveSpell(sp.id)}
+                                                    >
+                                                        X
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Right Column: Feats & Description */}
+                        <div className="dnd-jobb-oszlop">
+                            <div className="dnd-keretes-blokk">
+                                <h2 className="dnd-blokk-cim">FEATS & BONUSES</h2>
+
+                                <div className="dnd-picker-sor">
+                                    <select
+                                        className="dnd-lap-select"
+                                        value={featPickerId}
+                                        onChange={(e) => setFeatPickerId(e.target.value)}
+                                    >
+                                        <option value="">-- Add feat --</option>
+                                        {availableFeats.map((ft) => (
+                                            <option key={ft.id} value={String(ft.id)}>
+                                                {ft.name}
+                                                {ft.minLevel != null ? ` (Min. LVL ${ft.minLevel})` : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <button type="button" className="dnd-mini-btn" onClick={handleAddFeat}>
+                                        Add
+                                    </button>
+                                </div>
+
+                                {selectedFeats.length === 0 ? (
+                                    <p className="dnd-ures-szoveg">No feats selected.</p>
+                                ) : (
+                                    <ul className="dnd-feat-lista">
+                                        {selectedFeats.map((ft) => {
+                                            const bonuses = Array.isArray(ft?.bonuses) ? ft.bonuses : []
+                                            return (
+                                                <li key={ft.id} className="dnd-feat-kartya">
+                                                    <div className="dnd-feat-fej">
+                                                        <strong>{ft.name}</strong>
+                                                        <button
+                                                            type="button"
+                                                            className="dnd-mini-btn"
+                                                            onClick={() => handleRemoveFeat(ft.id)}
+                                                        >
+                                                            X
+                                                        </button>
+                                                    </div>
+                                                    {ft.description && (
+                                                        <p className="dnd-feat-leiras">{ft.description}</p>
+                                                    )}
+                                                    {bonuses.length > 0 && (
+                                                        <div className="dnd-bonus-chipek">
+                                                            {bonuses.map((b, idx) => (
+                                                                <span key={idx} className="dnd-bonus-chip">
+                                                                    {String(b.target || '').toUpperCase()}: {formatBonusValue(b.value)}
+                                                                    {b.note ? ` (${b.note})` : ''}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </li>
+                                            )
+                                        })}
+                                    </ul>
+                                )}
+                            </div>
+
+                            <div className="dnd-keretes-blokk">
+                                <h2 className="dnd-blokk-cim">CHARACTER DESCRIPTION</h2>
+                                <textarea
+                                    className="dnd-lap-textarea"
+                                    placeholder="Personality traits, backstory, and notes..."
+                                    value={desc}
+                                    onChange={(e) => setDesc(e.target.value)}
+                                />
+                                <span className="dnd-lap-lab">FEATURES & NOTES</span>
                             </div>
                         </div>
                     </div>
 
+                    {openedSpell && (
+                        <div className="dnd-keretes-blokk dnd-spell-reszletek">
+                            <div className="dnd-spell-reszletek-fej">
+                                <div>
+                                    <h2 className="dnd-blokk-cim" style={{ textAlign: 'left', border: 'none', margin: 0 }}>
+                                        {openedSpell.name}
+                                    </h2>
+                                    <span className="dnd-felirat">
+                                        {openedSpell.spellLevel === 0
+                                            ? 'Cantrip (0)'
+                                            : `Level ${openedSpell.spellLevel} spell`}
+                                        {openedSpell.school ? ` • ${openedSpell.school}` : ''}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="dnd-mini-btn"
+                                    onClick={() => setOpenedSpell(null)}
+                                >
+                                    Close
+                                </button>
+                            </div>
+
+                            <div className="dnd-spell-meta-sor">
+                                {openedSpell.castingTime && (
+                                    <span><strong>Casting Time:</strong> {openedSpell.castingTime}</span>
+                                )}
+                                {openedSpell.range && (
+                                    <span><strong>Range:</strong> {openedSpell.range}</span>
+                                )}
+                                {openedSpell.duration && (
+                                    <span><strong>Duration:</strong> {openedSpell.duration}</span>
+                                )}
+                                {openedSpell.classes && (
+                                    <span><strong>Classes:</strong> {openedSpell.classes}</span>
+                                )}
+                            </div>
+
+                            <p className="dnd-spell-leiras-szoveg">
+                                {openedSpell.description || 'No description available.'}
+                            </p>
+                        </div>
+                    )}
+
                     <div className="dnd-mentes-sor">
-                        <button type="submit" disabled={mentesFolyamatban || tolt}>
-                            {mentesFolyamatban
-                                ? 'Mentés...'
+                        <button type="submit" disabled={saving || loading}>
+                            {saving
+                                ? 'Saving...'
                                 : isNewMode
-                                    ? 'Létrehozás'
-                                    : 'Módosítások mentése'}
+                                    ? 'Create'
+                                    : 'Save Changes'}
                         </button>
                     </div>
                 </form>

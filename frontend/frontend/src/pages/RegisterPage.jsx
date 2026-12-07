@@ -34,15 +34,15 @@ export default function RegisterPage({
         const trimmedEmail = email.trim()
 
         if (!trimmedUser) {
-            setHiba('A felhasználónév megadása kötelező.')
+            setHiba('Username is required.')
             return
         }
         if (password.length < 4) {
-            setHiba('A jelszónak legalább 4 karakter hosszúnak kell lennie.')
+            setHiba('Password must be at least 4 characters long.')
             return
         }
         if (password !== passwordConfirm) {
-            setHiba('A két jelszó nem egyezik.')
+            setHiba('Passwords do not match.')
             return
         }
 
@@ -75,14 +75,14 @@ export default function RegisterPage({
                     data?.error ||
                     rawText ||
                     res.statusText ||
-                    'Ismeretlen hiba'
-                throw new Error(`Sikertelen regisztráció`)
+                    'Unknown error'
+                throw new Error(`Registration failed`)
             }
 
             const kapottToken =
                 data?.token ?? data?.accessToken ?? data?.jwt ?? null
 
-            setSiker('Sikeres regisztráció! Átirányítás...')
+            setSiker('Registration successful! Redirecting...')
             setPassword('')
             setPasswordConfirm('')
 
@@ -101,7 +101,7 @@ export default function RegisterPage({
                 ugrasBejelentkezesre()
             }, 700)
         } catch (err) {
-            setHiba(err?.message || 'Nem sikerült végrehajtani a regisztrációt.')
+            setHiba(err?.message || 'Failed to complete registration.')
         } finally {
             setMentesFolyamatban(false)
         }
@@ -110,9 +110,9 @@ export default function RegisterPage({
     return (
         <div className="dnd-reg-oldal">
             <div className="dnd-reg-kartya">
-                <h1>Regisztráció</h1>
+                <h1>Register</h1>
                 <p className="dnd-reg-alcim">
-                    Hozd létre a fiókodat a <strong>DNDManager</strong> használatához.
+                    Create your account to use <strong>DNDManager</strong>.
                 </p>
 
                 {hiba && <p className="dnd-reg-hiba">{hiba}</p>}
@@ -120,12 +120,12 @@ export default function RegisterPage({
 
                 <form className="dnd-reg-urlap" onSubmit={handleSubmit}>
                     <div className="dnd-reg-mezo">
-                        <label htmlFor="regUsername">Felhasználónév *</label>
+                        <label htmlFor="regUsername">Username *</label>
                         <input
                             id="regUsername"
                             type="text"
                             autoComplete="username"
-                            placeholder="pl. kalandozo_dm"
+                            placeholder="e.g. adventurer_dm"
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
                             disabled={mentesFolyamatban}
@@ -134,12 +134,12 @@ export default function RegisterPage({
                     </div>
 
                     <div className="dnd-reg-mezo">
-                        <label htmlFor="regEmail">E-mail (opcionális)</label>
+                        <label htmlFor="regEmail">Email (optional)</label>
                         <input
                             id="regEmail"
                             type="email"
                             autoComplete="email"
-                            placeholder="pelda@domain.hu"
+                            placeholder="name@domain.com"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             disabled={mentesFolyamatban}
@@ -147,26 +147,26 @@ export default function RegisterPage({
                     </div>
 
                     <div className="dnd-reg-mezo">
-                        <label htmlFor="regNem">Nem</label>
+                        <label htmlFor="regNem">Gender</label>
                         <select
                             id="regNem"
                             value={nem}
                             onChange={(e) => setNem(e.target.value)}
                             disabled={mentesFolyamatban}
                         >
-                            <option value="other">Egyéb (other)</option>
-                            <option value="male">Férfi (male)</option>
-                            <option value="female">Nő (female)</option>
+                            <option value="other">Other</option>
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
                         </select>
                     </div>
 
                     <div className="dnd-reg-mezo">
-                        <label htmlFor="regPassword">Jelszó *</label>
+                        <label htmlFor="regPassword">Password *</label>
                         <input
                             id="regPassword"
                             type="password"
                             autoComplete="new-password"
-                            placeholder="Legalább 4 karakter"
+                            placeholder="At least 4 characters"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             disabled={mentesFolyamatban}
@@ -175,12 +175,12 @@ export default function RegisterPage({
                     </div>
 
                     <div className="dnd-reg-mezo">
-                        <label htmlFor="regPasswordConfirm">Jelszó megerősítése *</label>
+                        <label htmlFor="regPasswordConfirm">Confirm Password *</label>
                         <input
                             id="regPasswordConfirm"
                             type="password"
                             autoComplete="new-password"
-                            placeholder="Írd be újra a jelszót"
+                            placeholder="Re-enter your password"
                             value={passwordConfirm}
                             onChange={(e) => setPasswordConfirm(e.target.value)}
                             disabled={mentesFolyamatban}
@@ -190,14 +190,14 @@ export default function RegisterPage({
 
                     <div className="dnd-reg-gombok">
                         <button type="submit" disabled={mentesFolyamatban}>
-                            {mentesFolyamatban ? 'Regisztráció...' : 'Regisztráció'}
+                            {mentesFolyamatban ? 'Registering...' : 'Register'}
                         </button>
                         <button
                             type="button"
                             onClick={ugrasBejelentkezesre}
                             disabled={mentesFolyamatban}
                         >
-                            Van már fiókom (Belépés)
+                            Already have an account (Sign In)
                         </button>
                     </div>
                 </form>

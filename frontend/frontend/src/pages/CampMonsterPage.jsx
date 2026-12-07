@@ -47,7 +47,7 @@ function getCampMonsterName(item, linkedMonster) {
         item?.monsterName ??
         item?.monster?.name ??
         linkedMonster?.name ??
-        'Névtelen szörny'
+        'Unnamed Monster'
     )
 }
 
@@ -72,68 +72,23 @@ function getCurrentHpValue(item, linkedMonster) {
     return Number.isNaN(num) ? null : num
 }
 
-function normalizeNullableString(val) {
-    if (val == null) return null
-    const trimmed = String(val).trim()
-    return trimmed === '' ? null : trimmed.toLowerCase()
-}
-
-function normalizeNullableNumber(val) {
-    if (val == null || String(val).trim() === '') return null
-    const num = Number(val)
-    return Number.isNaN(num) ? null : num
-}
-
-function isExactSameMonsterData(existing, candidate) {
-    if (!existing || !candidate) return false
-    if (normalizeNullableString(existing.name) !== normalizeNullableString(candidate.name)) {
-        return false
-    }
-
-    const existingOwner = getOwnerId(existing)
-    if (existingOwner != null && candidate.user != null) {
-        if (String(existingOwner) !== String(candidate.user)) return false
-    }
-
-    const existingType = normalizeNullableString(existing.type)
-    const candidateType = normalizeNullableString(candidate.type)
-    if (existingType !== candidateType) return false
-
-    const existingMaxHp = normalizeNullableNumber(existing.maxHp ?? existing.hp ?? existing.hitPoints)
-    const candidateMaxHp = normalizeNullableNumber(candidate.maxHp)
-    if (existingMaxHp !== candidateMaxHp) return false
-
-    const existingAc = normalizeNullableNumber(existing.ac ?? existing.armorClass)
-    const candidateAc = normalizeNullableNumber(candidate.ac)
-    if (existingAc !== candidateAc) return false
-
-    const existingDl = normalizeNullableNumber(existing.dl ?? existing.level ?? existing.cr)
-    const candidateDl = normalizeNullableNumber(candidate.dl)
-    if (existingDl !== candidateDl) return false
-
-    return true
-}
-
-export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) {
+export default function CampMonsterPage({
+                                            token,
+                                            campId,
+                                            onNavigalas,
+                                            onOpenMonsterCreator,
+                                            onVissza,
+                                            onKilepes,
+                                        }) {
     const [currentUser, setCurrentUser] = useState(null)
     const [camp, setCamp] = useState(null)
     const [campMonsters, setCampMonsters] = useState([])
-    const [allMonsters, setAllMonsters] = useState([])
     const [templateMonsters, setTemplateMonsters] = useState([])
+    const [ownMonsters, setOwnMonsters] = useState([])
 
-    // Csak a mezők kitöltésére szolgál; alapból üres ("Custom")
-    const [selectedTemplateId, setSelectedTemplateId] = useState('')
-    const [monsterName, setMonsterName] = useState('')
-    const [monsterType, setMonsterType] = useState('')
-    const [maxHp, setMaxHp] = useState('')
-    const [ac, setAc] = useState('')
-    const [dl, setDl] = useState('')
-    const [repeatCount, setRepeatCount] = useState(1)
+    const [selectedOptionKey, setSelectedOptionKey] = useState('')
+    const [count, setCount] = useState(1)
 
-    // Saját szörnyek lehívásához darabszám kártyánként: { [monsterId]: string }
-    const [summonCounts, setSummonCounts] = useState({})
-
-    // Kártyánkénti heal és damage beviteli mezők: { [campMonsterId]: string }
     const [healInputs, setHealInputs] = useState({})
     const [damageInputs, setDamageInputs] = useState({})
 
@@ -143,8 +98,6 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
     const [siker, setSiker] = useState('')
 
     const jwtPayload = useMemo(() => parseJwtPayload(token), [token])
-    const currentUserId =
-        currentUser?.id ?? jwtPayload?.userId ?? jwtPayload?.id ?? jwtPayload?.uid ?? null
 
     const headers = useMemo(
         () => ({
@@ -162,14 +115,12 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
         setHiba(err?.message || alapUzenet)
     }
 
-    function resetFormFields() {
-        setSelectedTemplateId('')
-        setMonsterName('')
-        setMonsterType('')
-        setMaxHp('')
-        setAc('')
-        setDl('')
-        setRepeatCount(1)
+    function handleGoToCreator() {
+        if (typeof onOpenMonsterCreator === 'function') {
+            onOpenMonsterCreator(campId)
+            return
+        }
+        onNavigalas?.('current-monster', { monsterId: null, monster: null, campId })
     }
 
     async function betoltes() {
@@ -182,12 +133,14 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
                 mePromise,
                 fetch('/api/camp-monsters?page=0&size=200', { headers }),
                 fetch('/api/monsters?page=0&size=200', { headers }),
+                fetch('/api/monsters/templates', { headers }).catch(() => null),
             ]
             if (campId != null) {
                 promises.push(fetch(`/api/camps/${campId}`, { headers }))
             }
 
-            const [me, cmRes, mRes, cRes] = await Promise.all(promises)
+            const [me, cmRes, mRes, tplRes, cRes] = await Promise.all(promises)
+            const resolvedUser = me ?? currentUser
             if (me) setCurrentUser(me)
 
             if (cmRes.status === 401 || mRes.status === 401 || cRes?.status === 401) {
@@ -196,9 +149,7 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
             }
 
             if (!cmRes.ok) {
-                const err = new Error(
-                    `Hiba a kampány szörnyeinek betöltésekor`
-                )
+                const err = new Error('Error loading campaign monsters')
                 err.status = cmRes.status
                 throw err
             }
@@ -214,216 +165,123 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
                     : allCampMonsters
             setCampMonsters(filtered)
 
-            if (mRes.ok) {
-                const mData = await mRes.json()
-                const monstersList = kicsomagolLista(mData)
-                setAllMonsters(monstersList)
-                // Csak azok a szörnyek jelennek meg mintaként, amelyek tulajdonosa id = 1
-                const ownerOneTemplates = monstersList.filter(
-                    (m) => String(getOwnerId(m)) === '1'
+            const monstersList = mRes.ok ? kicsomagolLista(await mRes.json()) : []
+            const activeUserId =
+                resolvedUser?.id ?? jwtPayload?.userId ?? jwtPayload?.id ?? jwtPayload?.uid ?? null
+
+            let templates = []
+            if (tplRes && tplRes.ok) {
+                templates = kicsomagolLista(await tplRes.json())
+            } else {
+                templates = monstersList.filter(
+                    (m) => Boolean(m?.isTemplate) || String(getOwnerId(m)) === '1'
                 )
-                setTemplateMonsters(ownerOneTemplates)
             }
+
+            const own = monstersList.filter((m) => {
+                if (Boolean(m?.isTemplate)) return false
+                const ownerId = getOwnerId(m)
+                if (activeUserId != null && ownerId != null) {
+                    return String(ownerId) === String(activeUserId)
+                }
+                return String(ownerId) !== '1'
+            })
+
+            setTemplateMonsters(templates)
+            setOwnMonsters(own)
 
             if (cRes && cRes.ok) {
                 const cData = await cRes.json()
                 setCamp(cData?.camp ?? cData)
             }
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült betölteni a kampány szörnyeit.')
+            kezeliHibat(err, 'Failed to load campaign monsters.')
         } finally {
             setTolt(false)
         }
     }
 
     useEffect(() => {
-        resetFormFields()
+        setSelectedOptionKey('')
+        setCount(1)
         setSiker('')
         betoltes()
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, campId])
 
-    const ownMonsters = useMemo(() => {
-        if (currentUserId == null) return []
-        return allMonsters.filter((m) => String(getOwnerId(m)) === String(currentUserId))
-    }, [allMonsters, currentUserId])
+    const selectedMonster = useMemo(() => {
+        if (!selectedOptionKey) return null
+        const [kind, idPart] = selectedOptionKey.split(':')
+        if (!idPart) return null
 
-    function handleTemplateChange(e) {
-        const val = e.target.value
-        setSelectedTemplateId(val)
-
-        if (!val) {
-            setMonsterName('')
-            setMonsterType('')
-            setMaxHp('')
-            setAc('')
-            setDl('')
-            return
+        if (kind === 'tpl') {
+            return templateMonsters.find((m) => String(m?.id) === String(idPart)) ?? null
         }
-
-        const chosen = templateMonsters.find((m) => String(m.id) === String(val))
-        if (chosen) {
-            setMonsterName(chosen.name ?? '')
-            setMonsterType(chosen.type ?? '')
-            setMaxHp(chosen.maxHp ?? chosen.hp ?? '')
-            setAc(chosen.ac ?? '')
-            setDl(chosen.dl ?? '')
+        if (kind === 'own') {
+            return ownMonsters.find((m) => String(m?.id) === String(idPart)) ?? null
         }
-    }
+        return null
+    }, [selectedOptionKey, templateMonsters, ownMonsters])
 
-    async function postCampMonsterInstances(targetMonsterId, initialHp, count) {
-        const times = Math.max(1, Math.min(50, Number(count) || 1))
-        const parsedHp =
-            initialHp == null || String(initialHp).trim() === '' || Number.isNaN(Number(initialHp))
-                ? null
-                : Number(initialHp)
-
-        const campMonsterPayload = {
-            camp: Number(campId),
-            monster: Number(targetMonsterId),
-            currentHp: parsedHp,
-        }
-
-        for (let i = 0; i < times; i++) {
-            const res = await fetch('/api/camp-monsters', {
-                method: 'POST',
-                headers,
-                body: JSON.stringify(campMonsterPayload),
-            })
-
-            if (res.status === 401) {
-                onKilepes?.()
-                return false
-            }
-
-            if (!res.ok) {
-                const err = new Error(
-                    'Hiba a kampány-szörny hozzáadásakor'
-                )
-                err.status = res.status
-                throw err
-            }
-        }
-
-        return times
-    }
-
-    async function handleSummonOwnMonster(monster) {
-        if (monster?.id == null) return
-        if (campId == null) {
-            setHiba('Hiányzik a kampány azonosítója a szörny lehívásához.')
-            return
-        }
-
-        const key = String(monster.id)
-        const rawCount = summonCounts[key]
-        const times = Math.max(1, Math.min(50, Number(rawCount) || 1))
-        const baseHp = monster.maxHp ?? monster.hp ?? null
-
-        setHiba('')
-        setSiker('')
-        setKuldesTolt(true)
-
-        try {
-            const addedTimes = await postCampMonsterInstances(monster.id, baseHp, times)
-            if (addedTimes === false) return
-
-            const nev = monster.name || `Szörny #${monster.id}`
-            setSiker(
-                addedTimes > 1
-                    ? `"${nev}" ${addedTimes} alkalommal lehívva a kampányba.`
-                    : `"${nev}" lehívva a kampányba.`
-            )
-            setSummonCounts((prev) => ({ ...prev, [key]: '' }))
-            await betoltes()
-        } catch (err) {
-            kezeliHibat(err, 'Nem sikerült lehívni a szörnyet a kampányba.')
-        } finally {
-            setKuldesTolt(false)
-        }
-    }
-
-    async function ensureMonsterExists(trimmedName, userId) {
-        const normalizedMaxHp = normalizeNullableNumber(maxHp)
-        const candidate = {
-            name: trimmedName,
-            user: Number(userId),
-            type: monsterType.trim() === '' ? null : monsterType.trim(),
-            maxHp: normalizedMaxHp,
-            ac: normalizeNullableNumber(ac),
-            dl: normalizeNullableNumber(dl),
-        }
-
-        // 1. Ellenőrzés: pontosan ezekkel az adatokkal van-e már Monster rekord
-        const existing = allMonsters.find((m) => isExactSameMonsterData(m, candidate))
-        if (existing?.id != null) {
-            return { monsterId: existing.id, resolvedMaxHp: normalizedMaxHp }
-        }
-
-        // 2. Ha nincs még ilyen, felvesszük a Monster táblába
-        const createRes = await fetch('/api/monsters', {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(candidate),
-        })
-
-        if (createRes.status === 401) {
-            onKilepes?.()
-            return null
-        }
-
-        if (!createRes.ok) {
-            const err = new Error('Hiba a szörny létrehozásakor')
-            err.status = createRes.status
-            throw err
-        }
-
-        const created = await createRes.json()
-        const createdId = created?.id ?? created?.monster?.id ?? null
-        return { monsterId: createdId, resolvedMaxHp: normalizedMaxHp }
-    }
-
-    async function handleAddMonster(e) {
+    async function handleAddSelectedMonster(e) {
         e.preventDefault()
         setHiba('')
         setSiker('')
 
-        const trimmedName = monsterName.trim()
-        if (!trimmedName) {
-            setHiba('Add meg a szörny nevét (vagy válassz egy mintát).')
+        if (campId == null) {
+            setHiba('Missing campaign ID to add monster.')
             return
         }
 
-        if (currentUserId == null) {
-            setHiba('Nem sikerült meghatározni a bejelentkezett felhasználó azonosítóját (user).')
+        if (!selectedMonster || selectedMonster.id == null) {
+            setHiba('Select a template or custom monster.')
             return
         }
 
-        const times = Math.max(1, Math.min(50, Number(repeatCount) || 1))
+        const times = Math.max(1, Math.min(50, Number(count) || 1))
+        const hpVal = selectedMonster.maxHp ?? selectedMonster.hp
+        const parsedHp =
+            hpVal == null || String(hpVal).trim() === '' || Number.isNaN(Number(hpVal))
+                ? null
+                : Number(hpVal)
+
+        const campMonsterPayload = {
+            camp: Number(campId),
+            monster: Number(selectedMonster.id),
+            currentHp: parsedHp,
+        }
 
         setKuldesTolt(true)
         try {
-            const ensured = await ensureMonsterExists(trimmedName, currentUserId)
-            if (!ensured || ensured.monsterId == null) {
-                throw new Error('Nem sikerült meghatározni a szörny azonosítóját')
+            for (let i = 0; i < times; i++) {
+                const res = await fetch('/api/camp-monsters', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify(campMonsterPayload),
+                })
+
+                if (res.status === 401) {
+                    onKilepes?.()
+                    return
+                }
+
+                if (!res.ok) {
+                    const err = new Error('Error adding monster to campaign')
+                    err.status = res.status
+                    throw err
+                }
             }
 
-            const addedTimes = await postCampMonsterInstances(
-                ensured.monsterId,
-                ensured.resolvedMaxHp,
-                times
-            )
-            if (addedTimes === false) return
-
+            const nev = selectedMonster.name || `Monster #${selectedMonster.id}`
             setSiker(
-                addedTimes > 1
-                    ? `"${trimmedName}" ${addedTimes} alkalommal hozzáadva a kampányhoz.`
-                    : `"${trimmedName}" hozzáadva a kampányhoz.`
+                times > 1
+                    ? `"${nev}" added to campaign ${times} times.`
+                    : `"${nev}" added to campaign.`
             )
-            resetFormFields()
+            setCount(1)
             await betoltes()
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült hozzáadni a szörnyet.')
+            kezeliHibat(err, 'Failed to add monster.')
         } finally {
             setKuldesTolt(false)
         }
@@ -440,8 +298,8 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
         if (rawInput == null || String(rawInput).trim() === '' || Number.isNaN(amount) || amount <= 0) {
             setHiba(
                 mode === 'heal'
-                    ? 'Adj meg egy pozitív számot a heal mezőben.'
-                    : 'Adj meg egy pozitív számot a damage mezőben.'
+                    ? 'Enter a positive number in the heal field.'
+                    : 'Enter a positive number in the damage field.'
             )
             return
         }
@@ -484,9 +342,7 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
             }
 
             if (!res.ok) {
-                const err = new Error(
-                    `Hiba a HP frissítésekor`
-                )
+                const err = new Error('Error updating HP')
                 err.status = res.status
                 throw err
             }
@@ -494,8 +350,8 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
             const nev = getCampMonsterName(item, linkedMonster)
             setSiker(
                 mode === 'heal'
-                    ? `"${nev}" gyógyítva (+${amount}), új HP: ${nextHp}`
-                    : `"${nev}" sebződött (-${amount}), új HP: ${nextHp}`
+                    ? `"${nev}" healed (+${amount}), new HP: ${nextHp}`
+                    : `"${nev}" took damage (-${amount}), new HP: ${nextHp}`
             )
 
             if (mode === 'heal') {
@@ -506,7 +362,7 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
 
             await betoltes()
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült frissíteni a szörny HP-ját.')
+            kezeliHibat(err, 'Failed to update monster HP.')
         } finally {
             setKuldesTolt(false)
         }
@@ -532,17 +388,15 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
             }
 
             if (!res.ok) {
-                const err = new Error(
-                    `Hiba a szörny törlésekor`
-                )
+                const err = new Error('Error removing monster')
                 err.status = res.status
                 throw err
             }
 
-            setSiker(`"${getCampMonsterName(item)}" eltávolítva.`)
+            setSiker(`"${getCampMonsterName(item)}" removed.`)
             setCampMonsters((prev) => prev.filter((m) => getCampMonsterId(m) !== id))
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült eltávolítani a szörnyet.')
+            kezeliHibat(err, 'Failed to remove monster.')
         } finally {
             setKuldesTolt(false)
         }
@@ -550,22 +404,22 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
 
     const monsterLookup = useMemo(() => {
         const map = new Map()
-        for (const m of allMonsters) {
+        for (const m of [...templateMonsters, ...ownMonsters]) {
             if (m?.id != null) map.set(String(m.id), m)
         }
         return map
-    }, [allMonsters])
+    }, [templateMonsters, ownMonsters])
 
     return (
         <div className="oldal">
             <div className="kartya">
-                <h1>{camp?.name ? `${camp.name} – Szörnyek` : `Kampány #${campId ?? ''} – Szörnyek`}</h1>
+                <h1>{camp?.name ? `${camp.name} – Monsters` : `Campaign #${campId ?? ''} – Monsters`}</h1>
                 <div className="gombok">
                     <button type="button" onClick={onVissza}>
-                        Vissza a kampányhoz
+                        Back to Campaign
                     </button>
                     <button type="button" onClick={onKilepes}>
-                        Kilépés
+                        Logout
                     </button>
                 </div>
             </div>
@@ -574,184 +428,70 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
             {siker && <p>{siker}</p>}
 
             <div className="kartya">
-                <h2>Szörny hozzáadása</h2>
-                <form onSubmit={handleAddMonster} className="urlap">
+                <h2>Add Monster to Campaign</h2>
+                <form onSubmit={handleAddSelectedMonster} className="urlap">
                     <div>
-                        <label htmlFor="monsterTemplateSelect">Minta szörny (id=1 tulajdonostól)</label>
+                        <label htmlFor="campMonsterSelect">Monster (Template or Custom)</label>
                         <select
-                            id="monsterTemplateSelect"
-                            value={selectedTemplateId}
-                            onChange={handleTemplateChange}
-                            disabled={kuldesTolt}
+                            id="campMonsterSelect"
+                            value={selectedOptionKey}
+                            onChange={(e) => setSelectedOptionKey(e.target.value)}
+                            disabled={kuldesTolt || tolt}
                         >
-                            <option value="">Custom (üres)</option>
-                            {templateMonsters.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                    {m.name}
-                                </option>
-                            ))}
+                            <option value="">-- Select a monster --</option>
+                            {templateMonsters.length > 0 && (
+                                <optgroup label="Templates">
+                                    {templateMonsters.map((m) => (
+                                        <option key={`tpl-${m.id}`} value={`tpl:${m.id}`}>
+                                            {m.name}
+                                            {m.dl != null && m.dl !== '' ? ` (DL ${m.dl})` : ''}
+                                        </option>
+                                    ))}
+                                </optgroup>
+                            )}
+                            {ownMonsters.length > 0 && (
+                                <optgroup label="Custom">
+                                    {ownMonsters.map((m) => (
+                                        <option key={`own-${m.id}`} value={`own:${m.id}`}>
+                                            {m.name}
+                                            {m.dl != null && m.dl !== '' ? ` (DL ${m.dl})` : ''}
+                                        </option>
+                                    ))}
+                                </optgroup>
+                            )}
                         </select>
                     </div>
 
                     <div>
-                        <label htmlFor="monsterNameInput">Szörny neve (kötelező)</label>
+                        <label htmlFor="campMonsterCount">Quantity</label>
                         <input
-                            id="monsterNameInput"
-                            type="text"
-                            value={monsterName}
-                            onChange={(e) => setMonsterName(e.target.value)}
-                            placeholder="Add meg a szörny nevét..."
-                            disabled={kuldesTolt}
-                        />
-                    </div>
-
-                    <div>
-                        <label htmlFor="monsterTypeInput">Típus (type – opcionális)</label>
-                        <input
-                            id="monsterTypeInput"
-                            type="text"
-                            value={monsterType}
-                            onChange={(e) => setMonsterType(e.target.value)}
-                            placeholder="Üresen hagyható"
-                            disabled={kuldesTolt}
-                        />
-                    </div>
-
-                    <div>
-                        <label htmlFor="monsterMaxHpInput">Max HP (maxHp – opcionális)</label>
-                        <input
-                            id="monsterMaxHpInput"
-                            type="number"
-                            value={maxHp}
-                            onChange={(e) => setMaxHp(e.target.value)}
-                            placeholder="Üresen hagyható"
-                            disabled={kuldesTolt}
-                        />
-                    </div>
-
-                    <div>
-                        <label htmlFor="monsterAcInput">AC (ac – opcionális)</label>
-                        <input
-                            id="monsterAcInput"
-                            type="number"
-                            value={ac}
-                            onChange={(e) => setAc(e.target.value)}
-                            placeholder="Üresen hagyható"
-                            disabled={kuldesTolt}
-                        />
-                    </div>
-
-                    <div>
-                        <label htmlFor="monsterDlInput">DL (dl – opcionális)</label>
-                        <input
-                            id="monsterDlInput"
-                            type="number"
-                            value={dl}
-                            onChange={(e) => setDl(e.target.value)}
-                            placeholder="Üresen hagyható"
-                            disabled={kuldesTolt}
-                        />
-                    </div>
-
-                    <div>
-                        <label htmlFor="monsterRepeatInput">Hányszor adja hozzá</label>
-                        <input
-                            id="monsterRepeatInput"
+                            id="campMonsterCount"
                             type="number"
                             min={1}
                             max={50}
-                            value={repeatCount}
-                            onChange={(e) => setRepeatCount(e.target.value)}
-                            disabled={kuldesTolt}
+                            value={count}
+                            onChange={(e) => setCount(e.target.value)}
+                            disabled={kuldesTolt || tolt}
                         />
                     </div>
 
-                    <button type="submit" disabled={kuldesTolt}>
-                        {kuldesTolt ? 'Mentés...' : 'Hozzáadás'}
-                    </button>
+                    <div className="gombok">
+                        <button type="submit" disabled={kuldesTolt || tolt || !selectedOptionKey}>
+                            {kuldesTolt ? 'Adding...' : 'Add'}
+                        </button>
+                        <button type="button" onClick={handleGoToCreator} disabled={kuldesTolt}>
+                            Monster Creator
+                        </button>
+                    </div>
                 </form>
             </div>
 
             <div className="kartya">
-                <h2>Saját szörnyeim (lehívás a kampányba)</h2>
+                <h2>Campaign Monsters</h2>
                 {tolt ? (
-                    <p>Saját szörnyek betöltése...</p>
-                ) : ownMonsters.length === 0 ? (
-                    <p>Még nincs saját elmentett szörnyed.</p>
-                ) : (
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-                            gap: '1rem',
-                        }}
-                    >
-                        {ownMonsters.map((monster) => {
-                            const key = String(monster.id)
-                            const baseMaxHp = monster.maxHp ?? monster.hp
-
-                            return (
-                                <div key={monster.id} className="kartya">
-                                    <h3>{monster.name || `Szörny #${monster.id}`}</h3>
-                                    {monster.type != null && monster.type !== '' && (
-                                        <p>
-                                            <strong>Típus:</strong> {monster.type}
-                                        </p>
-                                    )}
-                                    {baseMaxHp != null && (
-                                        <p>
-                                            <strong>Max HP:</strong> {baseMaxHp}
-                                        </p>
-                                    )}
-                                    {monster.ac != null && (
-                                        <p>
-                                            <strong>AC:</strong> {monster.ac}
-                                        </p>
-                                    )}
-                                    {monster.dl != null && monster.dl !== '' && (
-                                        <p>
-                                            <strong>Danger level:</strong> {monster.dl}
-                                        </p>
-                                    )}
-
-                                    <div className="gombok" style={{ marginTop: 'auto', paddingTop: '8px' }}>
-                                        <input
-                                            type="number"
-                                            min={1}
-                                            max={50}
-                                            aria-label={`Darabszám (${monster.name || monster.id})`}
-                                            placeholder="1 db"
-                                            value={summonCounts[key] ?? ''}
-                                            onChange={(e) =>
-                                                setSummonCounts((prev) => ({
-                                                    ...prev,
-                                                    [key]: e.target.value,
-                                                }))
-                                            }
-                                            disabled={kuldesTolt}
-                                            style={{ width: '68px' }}
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => handleSummonOwnMonster(monster)}
-                                            disabled={kuldesTolt}
-                                        >
-                                            Lehívás
-                                        </button>
-                                    </div>
-                                </div>
-                            )
-                        })}
-                    </div>
-                )}
-            </div>
-
-            <div className="kartya">
-                <h2>Kampány szörnyei</h2>
-                {tolt ? (
-                    <p>Szörnyek betöltése...</p>
+                    <p>Loading monsters...</p>
                 ) : campMonsters.length === 0 ? (
-                    <p>Még nincs szörny ebben a kampányban.</p>
+                    <p>No monsters in this campaign yet.</p>
                 ) : (
                     <div
                         style={{
@@ -787,12 +527,12 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
                                     )}
                                     {itemDl != null && itemDl !== '' && (
                                         <p>
-                                            <strong>Danger level:</strong> {itemDl}
+                                            <strong>Danger Level:</strong> {itemDl}
                                         </p>
                                     )}
                                     {itemType != null && (
                                         <p>
-                                            <strong>Típus:</strong> {itemType}
+                                            <strong>Type:</strong> {itemType}
                                         </p>
                                     )}
                                     {itemAc != null && (
@@ -813,7 +553,7 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
                                             <input
                                                 type="number"
                                                 min={1}
-                                                aria-label={`Heal értéke (${name})`}
+                                                aria-label={`Heal amount (${name})`}
                                                 value={healInputs[key] ?? ''}
                                                 onChange={(e) =>
                                                     setHealInputs((prev) => ({
@@ -838,7 +578,7 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
                                             <input
                                                 type="number"
                                                 min={1}
-                                                aria-label={`Damage értéke (${name})`}
+                                                aria-label={`Damage amount (${name})`}
                                                 value={damageInputs[key] ?? ''}
                                                 onChange={(e) =>
                                                     setDamageInputs((prev) => ({
@@ -864,7 +604,7 @@ export default function CampMonsterPage({ token, campId, onVissza, onKilepes }) 
                                             onClick={() => handleDeleteMonster(item)}
                                             disabled={kuldesTolt}
                                         >
-                                            Eltávolítás
+                                            Remove
                                         </button>
                                     </div>
                                 </div>

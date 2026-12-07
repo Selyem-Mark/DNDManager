@@ -2,7 +2,9 @@ package hu.unideb.inf.DNDManager.service.impl;
 
 import hu.unideb.inf.DNDManager.data.entity.FeatBonusEntity;
 import hu.unideb.inf.DNDManager.data.entity.FeatEntity;
+import hu.unideb.inf.DNDManager.data.entity.UserEntity;
 import hu.unideb.inf.DNDManager.data.repository.FeatRepository;
+import hu.unideb.inf.DNDManager.data.repository.UserRepository;
 import hu.unideb.inf.DNDManager.service.FeatCrudService;
 import hu.unideb.inf.DNDManager.service.dto.FeatBonusResponse;
 import hu.unideb.inf.DNDManager.service.dto.FeatCreateRequest;
@@ -16,6 +18,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,10 +34,21 @@ public class FeatCrudServiceImpl implements FeatCrudService {
 
     private final FeatRepository featRepository;
     private final FeatMapper featMapper;
+    private final UserRepository userRepository;
 
     private FeatEntity findEntityById(Long id) {
         return featRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Feat not found"));
+    }
+
+    private Long resolveCurrentUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null) {
+            throw new BadRequestException("Authenticated user not found");
+        }
+        UserEntity currentUser = userRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return currentUser.getId();
     }
 
     private void syncBonuses(FeatEntity entity, List<FeatBonusResponse> incomingBonuses) {
@@ -66,6 +81,13 @@ public class FeatCrudServiceImpl implements FeatCrudService {
     public FeatResponse save(FeatCreateRequest request) {
         FeatEntity entity = featMapper.toEntity(request);
         entity.setName(request.name().trim());
+        entity.setIsTemplate(Boolean.TRUE.equals(request.isTemplate()));
+
+        Long targetUserId = request.user() != null ? request.user() : resolveCurrentUserId();
+        UserEntity owner = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        entity.setUser(owner);
+
         entity.setDescription(
                 request.description() != null && !request.description().isBlank()
                         ? request.description().trim()
@@ -81,6 +103,14 @@ public class FeatCrudServiceImpl implements FeatCrudService {
         FeatEntity entity = findEntityById(id);
         featMapper.updateEntity(request, entity);
         entity.setName(request.name().trim());
+        entity.setIsTemplate(Boolean.TRUE.equals(request.isTemplate()));
+
+        if (request.user() != null) {
+            UserEntity owner = userRepository.findById(request.user())
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            entity.setUser(owner);
+        }
+
         entity.setDescription(
                 request.description() != null && !request.description().isBlank()
                         ? request.description().trim()
@@ -112,10 +142,22 @@ public class FeatCrudServiceImpl implements FeatCrudService {
                 Math.min(pageable.getPageSize(), 100),
                 sort
         );
+
+        Long currentUserId = resolveCurrentUserId();
         Page<FeatEntity> page = (name == null || name.isBlank())
-                ? featRepository.findAll(limited)
-                : featRepository.findAllByNameContainingIgnoreCase(name.trim(), limited);
+                ? featRepository.findAllByIsTemplateFalseAndUser_Id(currentUserId, limited)
+                : featRepository.findAllByIsTemplateFalseAndUser_IdAndNameContainingIgnoreCase(
+                currentUserId, name.trim(), limited
+        );
         return page.map(featMapper::toResponse);
+    }
+
+    @Override
+    public List<FeatResponse> findAllTemplates() {
+        return featRepository.findByIsTemplateTrueOrderByNameAsc()
+                .stream()
+                .map(featMapper::toResponse)
+                .toList();
     }
 
     @Override

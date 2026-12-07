@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getCurrentUser } from '../api.js'
 import './CurrentCampPage.css'
 
@@ -25,9 +25,20 @@ function getLocationId(loc) {
 function getLocationLabel(loc) {
     const id = getLocationId(loc)
     const name = loc?.name ?? loc?.title ?? loc?.locationName ?? null
-    if (name && id != null) return `${name} (#${id})`
-    if (name) return name
-    return id != null ? `Helyszín #${id}` : 'Ismeretlen helyszín'
+    const typePart = loc?.type ? ` (${loc.type})` : ''
+    if (name && id != null) return `${name}${typePart} (#${id})`
+    if (name) return `${name}${typePart}`
+    return id != null ? `Location #${id}` : 'Unknown Location'
+}
+
+function getOwnerId(loc) {
+    if (loc?.ownerId != null) return Number(loc.ownerId)
+    if (loc?.userId != null) return Number(loc.userId)
+    if (typeof loc?.owner === 'number' || typeof loc?.owner === 'string') return Number(loc.owner)
+    if (loc?.owner?.id != null) return Number(loc.owner.id)
+    if (typeof loc?.user === 'number' || typeof loc?.user === 'string') return Number(loc.user)
+    if (loc?.user?.id != null) return Number(loc.user.id)
+    return null
 }
 
 function getCampLocationId(camp) {
@@ -58,7 +69,8 @@ export default function CurrentCampPage({
     const [activeCampId, setActiveCampId] = useState(campId !== undefined ? campId : null)
     const [currentUser, setCurrentUser] = useState(null)
     const [camp, setCamp] = useState(null)
-    const [locations, setLocations] = useState([])
+    const [templateLocations, setTemplateLocations] = useState([])
+    const [ownLocations, setOwnLocations] = useState([])
 
     const [name, setName] = useState('')
     const [setting, setSetting] = useState('')
@@ -82,7 +94,7 @@ export default function CurrentCampPage({
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez')
+            setHiba('You do not have permission for this action')
             return
         }
         setHiba(err?.message || alapUzenet)
@@ -124,22 +136,41 @@ export default function CurrentCampPage({
 
         try {
             const me = await getCurrentUser(token).catch(() => null)
+            const resolvedUser = me ?? currentUser
             if (me) setCurrentUser(me)
 
-            const locRes = await fetch('/api/locations?page=0&size=500', {
-                method: 'GET',
-                headers: { Authorization: 'Bearer ' + token },
-            }).catch(() => null)
+            const headers = { Authorization: 'Bearer ' + token }
+            const [locRes, tplRes] = await Promise.all([
+                fetch('/api/locations?page=0&size=500', { method: 'GET', headers }).catch(() => null),
+                fetch('/api/locations/templates', { method: 'GET', headers }).catch(() => null),
+            ])
 
-            if (locRes?.status === 401) {
+            if (locRes?.status === 401 || tplRes?.status === 401) {
                 onKilepes?.()
                 return
             }
-            if (locRes?.ok) {
-                setLocations(kicsomagolLista(await locRes.json()))
+
+            const allLocations = locRes?.ok ? kicsomagolLista(await locRes.json()) : []
+            const activeUserId = resolvedUser?.id ?? null
+
+            let templates = []
+            if (tplRes?.ok) {
+                templates = kicsomagolLista(await tplRes.json())
             } else {
-                setLocations([])
+                templates = allLocations.filter((l) => Boolean(l?.isTemplate))
             }
+
+            const own = allLocations.filter((l) => {
+                if (Boolean(l?.isTemplate)) return false
+                const ownerId = getOwnerId(l)
+                if (activeUserId != null && ownerId != null) {
+                    return String(ownerId) === String(activeUserId)
+                }
+                return true
+            })
+
+            setTemplateLocations(templates)
+            setOwnLocations(own)
 
             if (targetId == null) {
                 uresUrlap()
@@ -148,7 +179,7 @@ export default function CurrentCampPage({
 
             const res = await fetch(`/api/camps/${targetId}`, {
                 method: 'GET',
-                headers: { Authorization: 'Bearer ' + token },
+                headers,
             })
 
             if (res.status === 401) {
@@ -164,7 +195,7 @@ export default function CurrentCampPage({
 
             const listRes = await fetch('/api/camps', {
                 method: 'GET',
-                headers: { Authorization: 'Bearer ' + token },
+                headers,
             })
             if (listRes.ok) {
                 const allCamps = kicsomagolLista(await listRes.json())
@@ -175,13 +206,11 @@ export default function CurrentCampPage({
                 }
             }
 
-            const err = new Error(
-                `Hiba a kampány betöltésekor`
-            )
+            const err = new Error('Error loading campaign')
             err.status = res.status
             throw err
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült betölteni a kampány adatait.')
+            kezeliHibat(err, 'Failed to load campaign data.')
         } finally {
             setTolt(false)
         }
@@ -202,13 +231,13 @@ export default function CurrentCampPage({
 
         const trimmedName = name.trim()
         if (!trimmedName) {
-            setHiba('Add meg a kampány nevét.')
+            setHiba('Enter a campaign name.')
             return
         }
 
         const resolvedDm = getDmId(camp, currentUser?.id)
         if (resolvedDm == null) {
-            setHiba('Nem sikerült azonosítani a DM-et (bejelentkezett felhasználó).')
+            setHiba('Failed to identify the DM (signed-in user).')
             return
         }
 
@@ -242,9 +271,7 @@ export default function CurrentCampPage({
                 }
 
                 if (!res.ok) {
-                    const err = new Error(
-                        `Hiba létrehozáskor`
-                    )
+                    const err = new Error('Error creating campaign')
                     err.status = res.status
                     throw err
                 }
@@ -256,10 +283,10 @@ export default function CurrentCampPage({
                 if (createdId != null) {
                     setActiveCampId(createdId)
                     onCampCreated?.(createdId, createdObj)
-                    setSiker('Új kampány létrehozva.')
+                    setSiker('New campaign created.')
                     await betoltes(createdId)
                 } else {
-                    setSiker('Új kampány létrehozva.')
+                    setSiker('New campaign created.')
                 }
             } else {
                 const res = await fetch(`/api/camps/${activeCampId}`, {
@@ -277,26 +304,26 @@ export default function CurrentCampPage({
                 }
 
                 if (!res.ok) {
-                    const err = new Error(
-                        `Hiba a módosításkor`
-                    )
+                    const err = new Error('Error updating campaign')
                     err.status = res.status
                     throw err
                 }
 
-                setSiker('Kampány módosításai elmentve.')
+                setSiker('Campaign changes saved.')
                 await betoltes(activeCampId)
             }
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült menteni a kampányt.')
+            kezeliHibat(err, 'Failed to save campaign.')
         } finally {
             setMentesFolyamatban(false)
         }
     }
 
-    const hasCurrentLocationInList =
-        currentLocationId !== '' &&
-        locations.some((loc) => String(getLocationId(loc)) === String(currentLocationId))
+    const hasCurrentLocationInList = useMemo(() => {
+        if (currentLocationId === '') return false
+        const allAvailable = [...templateLocations, ...ownLocations]
+        return allAvailable.some((loc) => String(getLocationId(loc)) === String(currentLocationId))
+    }, [currentLocationId, templateLocations, ownLocations])
 
     return (
         <div className="dnd-camp-oldal">
@@ -304,26 +331,26 @@ export default function CurrentCampPage({
                 <div>
                     <h1>
                         {isNewMode
-                            ? 'Új kampány'
+                            ? 'New Campaign'
                             : camp?.name
-                                ? `${camp.name} – Módosítás`
-                                : 'Kampány módosítása'}
+                                ? `${camp.name} – Edit`
+                                : 'Edit Campaign'}
                     </h1>
                     {currentUser && (
                         <span>
                             DM: <strong>{currentUser.username}</strong> (ID: {currentUser.id}
-                            {currentUser.type ? `, típus: ${currentUser.type}` : ''})
+                            {currentUser.type ? `, type: ${currentUser.type}` : ''})
                         </span>
                     )}
                 </div>
                 <div className="dnd-camp-gombok">
                     {onVissza && (
                         <button type="button" onClick={onVissza}>
-                            Vissza a kampányokhoz
+                            Back to Campaigns
                         </button>
                     )}
                     <button type="button" onClick={onKilepes}>
-                        Kilépés
+                        Logout
                     </button>
                 </div>
             </div>
@@ -332,9 +359,9 @@ export default function CurrentCampPage({
             {siker && <p className="dnd-camp-siker">{siker}</p>}
 
             {tolt ? (
-                <p className="dnd-camp-lap">Kampány betöltése...</p>
+                <p className="dnd-camp-lap">Loading campaign...</p>
             ) : !isNewMode && !camp ? (
-                <p className="dnd-camp-lap">A kiválasztott kampány nem található.</p>
+                <p className="dnd-camp-lap">Selected campaign not found.</p>
             ) : (
                 <form className="dnd-camp-lap" onSubmit={handleSave}>
                     <div className="dnd-camp-top">
@@ -348,12 +375,12 @@ export default function CurrentCampPage({
                                 onChange={(e) => setName(e.target.value)}
                                 required
                             />
-                            <span className="dnd-camp-felirat">KAMPÁNY NÉV *</span>
+                            <span className="dnd-camp-felirat">CAMPAIGN NAME *</span>
                         </div>
 
                         <div className="dnd-camp-meta-racs">
                             <div className="dnd-camp-meta-mezo">
-                                <span className="dnd-camp-felirat">STÁTUSZ</span>
+                                <span className="dnd-camp-felirat">STATUS</span>
                                 <input
                                     type="text"
                                     maxLength={100}
@@ -364,7 +391,7 @@ export default function CurrentCampPage({
                             </div>
 
                             <div className="dnd-camp-meta-mezo">
-                                <span className="dnd-camp-felirat">ALKALOM (SESSION #)</span>
+                                <span className="dnd-camp-felirat">SESSION NUMBER</span>
                                 <input
                                     type="number"
                                     className="dnd-camp-input"
@@ -374,7 +401,7 @@ export default function CurrentCampPage({
                             </div>
 
                             <div className="dnd-camp-meta-mezo">
-                                <span className="dnd-camp-felirat">KEZDÉS DÁTUMA</span>
+                                <span className="dnd-camp-felirat">START DATE</span>
                                 <input
                                     type="date"
                                     className="dnd-camp-input"
@@ -384,27 +411,44 @@ export default function CurrentCampPage({
                             </div>
 
                             <div className="dnd-camp-meta-mezo">
-                                <span className="dnd-camp-felirat">JELENLEGI HELYSZÍN</span>
+                                <span className="dnd-camp-felirat">CURRENT LOCATION</span>
                                 <select
                                     className="dnd-camp-select"
                                     value={currentLocationId}
                                     onChange={(e) => setCurrentLocationId(e.target.value)}
                                 >
-                                    <option value="">-- Nincs kiválasztva --</option>
+                                    <option value="">-- None selected --</option>
                                     {!hasCurrentLocationInList && currentLocationId !== '' && (
                                         <option value={currentLocationId}>
-                                            Jelenlegi helyszín (#{currentLocationId})
+                                            Current Location (#{currentLocationId})
                                         </option>
                                     )}
-                                    {locations.map((loc, idx) => {
-                                        const locId = getLocationId(loc)
-                                        if (locId == null) return null
-                                        return (
-                                            <option key={locId ?? idx} value={String(locId)}>
-                                                {getLocationLabel(loc)}
-                                            </option>
-                                        )
-                                    })}
+                                    {templateLocations.length > 0 && (
+                                        <optgroup label="Templates">
+                                            {templateLocations.map((loc, idx) => {
+                                                const locId = getLocationId(loc)
+                                                if (locId == null) return null
+                                                return (
+                                                    <option key={`tpl-${locId ?? idx}`} value={String(locId)}>
+                                                        {getLocationLabel(loc)}
+                                                    </option>
+                                                )
+                                            })}
+                                        </optgroup>
+                                    )}
+                                    {ownLocations.length > 0 && (
+                                        <optgroup label="Custom">
+                                            {ownLocations.map((loc, idx) => {
+                                                const locId = getLocationId(loc)
+                                                if (locId == null) return null
+                                                return (
+                                                    <option key={`own-${locId ?? idx}`} value={String(locId)}>
+                                                        {getLocationLabel(loc)}
+                                                    </option>
+                                                )
+                                            })}
+                                        </optgroup>
+                                    )}
                                 </select>
                             </div>
                         </div>
@@ -413,7 +457,7 @@ export default function CurrentCampPage({
                     <div className="dnd-camp-fo-racs">
                         <div className="dnd-camp-oszlop">
                             <div className="dnd-camp-blokk">
-                                <span className="dnd-camp-felirat">HELYSZÍN / VILÁG (SETTING)</span>
+                                <span className="dnd-camp-felirat">SETTING</span>
                                 <div className="dnd-camp-mezo-sor">
                                     <input
                                         type="text"
@@ -426,20 +470,20 @@ export default function CurrentCampPage({
                             </div>
 
                             <div className="dnd-camp-blokk">
-                                <h2 className="dnd-camp-blokk-cim">DM JEGYZET</h2>
+                                <h2 className="dnd-camp-blokk-cim">DM NOTES</h2>
                                 <textarea
                                     maxLength={2000}
                                     className="dnd-camp-textarea"
                                     value={dmNote}
                                     onChange={(e) => setDmNote(e.target.value)}
                                 />
-                                <span className="dnd-camp-lab">TITKOS DM JEGYZETEK ÉS FELJEGYZÉSEK</span>
+                                <span className="dnd-camp-lab">SECRET DM NOTES AND OBSERVATIONS</span>
                             </div>
                         </div>
 
                         <div className="dnd-camp-oszlop">
                             <div className="dnd-camp-blokk">
-                                <h2 className="dnd-camp-blokk-cim">KAMPÁNY ELEMEI</h2>
+                                <h2 className="dnd-camp-blokk-cim">CAMPAIGN ELEMENTS</h2>
                                 <div className="dnd-camp-aloldal-gombok">
                                     <button
                                         type="button"
@@ -447,7 +491,7 @@ export default function CurrentCampPage({
                                         disabled={isNewMode || !onOpenCampCharacters}
                                         onClick={() => onOpenCampCharacters?.(activeCampId)}
                                     >
-                                        Karakterek kezelése
+                                        Manage Characters
                                     </button>
                                     <button
                                         type="button"
@@ -455,28 +499,20 @@ export default function CurrentCampPage({
                                         disabled={isNewMode || !onOpenCampMonsters}
                                         onClick={() => onOpenCampMonsters?.(activeCampId)}
                                     >
-                                        Szörnyek kezelése
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="dnd-camp-aloldal-gomb"
-                                        disabled={isNewMode || !onOpenCampLocations}
-                                        onClick={() => onOpenCampLocations?.(activeCampId)}
-                                    >
-                                        Helyszínek kezelése
+                                        Manage Monsters
                                     </button>
                                 </div>
                             </div>
 
                             <div className="dnd-camp-blokk">
-                                <h2 className="dnd-camp-blokk-cim">KAMPÁNY LEÍRÁS</h2>
+                                <h2 className="dnd-camp-blokk-cim">CAMPAIGN DESCRIPTION</h2>
                                 <textarea
                                     maxLength={2000}
                                     className="dnd-camp-textarea"
                                     value={desc}
                                     onChange={(e) => setDesc(e.target.value)}
                                 />
-                                <span className="dnd-camp-lab">JEGYZETEK, TÖRTÉNET ÉS CÉLOK</span>
+                                <span className="dnd-camp-lab">NOTES, STORY, AND GOALS</span>
                             </div>
                         </div>
                     </div>
@@ -484,10 +520,10 @@ export default function CurrentCampPage({
                     <div className="dnd-camp-mentes-sor">
                         <button type="submit" disabled={mentesFolyamatban || tolt}>
                             {mentesFolyamatban
-                                ? 'Mentés...'
+                                ? 'Saving...'
                                 : isNewMode
-                                    ? 'Létrehozás'
-                                    : 'Módosítások mentése'}
+                                    ? 'Create'
+                                    : 'Save Changes'}
                         </button>
                     </div>
                 </form>

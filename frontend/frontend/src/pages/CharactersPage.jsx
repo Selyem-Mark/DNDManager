@@ -58,7 +58,7 @@ export default function CharactersPage({
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez')
+            setHiba('You do not have permission for this action')
             return
         }
         setHiba(err?.message || alapertelmezettUzenet)
@@ -76,7 +76,7 @@ export default function CharactersPage({
             const osszes = kicsomagolLista(list)
             setCharacters(osszes.filter((karakter) => sajatKarakterE(karakter, me?.id)))
         } catch (err) {
-            kezeliAuthVagyHiba(err, 'Nem sikerült betölteni az adatokat.')
+            kezeliAuthVagyHiba(err, 'Failed to load data.')
         } finally {
             setTolt(false)
         }
@@ -97,7 +97,7 @@ export default function CharactersPage({
                 elozo.filter((karakter) => getCharacterId(karakter) !== id)
             )
         } catch (err) {
-            kezeliAuthVagyHiba(err, 'Nem sikerült törölni a karaktert.')
+            kezeliAuthVagyHiba(err, 'Failed to delete character.')
         }
     }
 
@@ -118,24 +118,24 @@ export default function CharactersPage({
     return (
         <div className="oldal">
             <div className="kartya">
-                <h1>Karakterek</h1>
+                <h1>Characters</h1>
                 {currentUser && (
                     <p>
-                        Bejelentkezve: <strong>{currentUser.username}</strong> (ID: {currentUser.id}
-                        {currentUser.type ? `, típus: ${currentUser.type}` : ''})
+                        Signed in: <strong>{currentUser.username}</strong> (ID: {currentUser.id}
+                        {currentUser.type ? `, type: ${currentUser.type}` : ''})
                     </p>
                 )}
                 <div className="gombok">
                     <button type="button" onClick={handleNewCharacterClick}>
-                        New karakter
+                        New Character
                     </button>
                     {onVissza && (
                         <button type="button" onClick={onVissza}>
-                            Vissza
+                            Back
                         </button>
                     )}
                     <button type="button" onClick={onKilepes}>
-                        Kilépés
+                        Logout
                     </button>
                 </div>
             </div>
@@ -143,9 +143,9 @@ export default function CharactersPage({
             {hiba && <p className="hiba">{hiba}</p>}
 
             {tolt ? (
-                <p className="kartya">Karakterek betöltése...</p>
+                <p className="kartya">Loading characters...</p>
             ) : characters.length === 0 ? (
-                <p className="kartya">Még nincs megjeleníthető karakter.</p>
+                <p className="kartya">No characters to display yet.</p>
             ) : (
                 <div className="lista">
                     {characters.map((karakter, index) => {
@@ -167,7 +167,7 @@ export default function CharactersPage({
                             >
                                 <h3>{karakter.name}</h3>
                                 <p>
-                                    Faj: {karakter.race || '-'} | Szint: {karakter.lvl ?? 1} lvl
+                                    Race: {karakter.race || '-'} | Level: {karakter.lvl ?? 1} lvl
                                 </p>
                                 <p>
                                     HP: {karakter.currentHp ?? karakter.maxHp ?? '-'}/
@@ -178,13 +178,13 @@ export default function CharactersPage({
                                         type="button"
                                         onClick={(e) => handleModositas(e, karakter)}
                                     >
-                                        Módosítás
+                                        Edit
                                     </button>
                                     <button
                                         type="button"
                                         onClick={(e) => karakterTorles(e, id)}
                                     >
-                                        Törlés
+                                        Delete
                                     </button>
                                 </div>
                             </div>

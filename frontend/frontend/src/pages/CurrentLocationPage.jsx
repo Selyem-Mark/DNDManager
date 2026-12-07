@@ -12,18 +12,7 @@ function getLocationId(loc) {
     return loc?.id ?? loc?.locationId ?? loc?.location_id ?? null
 }
 
-function getLocationLabel(loc) {
-    const id = getLocationId(loc)
-    const name = loc?.name ?? loc?.title ?? loc?.locationName
-    const type = loc?.type ? ` (${loc.type})` : ''
-    if (name && String(name).trim()) {
-        return `${String(name).trim()}${type}${id != null ? ` [#${id}]` : ''}`
-    }
-    return id != null ? `Sablon #${id}${type}` : 'Névtelen sablon'
-}
-
-function getOwnerId(loc, fallbackUserId) {
-    if (fallbackUserId != null) return Number(fallbackUserId)
+function getOwnerId(loc) {
     if (loc?.ownerId != null) return Number(loc.ownerId)
     if (loc?.userId != null) return Number(loc.userId)
     if (typeof loc?.owner === 'number') return loc.owner
@@ -42,9 +31,9 @@ export default function CurrentLocationPage({
                                                 onKilepes,
                                             }) {
     const [activeLocationId, setActiveLocationId] = useState(locationId ?? null)
-    const [currentUser, setCurrentUser] = useState(null)
     const [locationObj, setLocationObj] = useState(initialLocation ?? null)
-    const [templateLocations, setTemplateLocations] = useState([])
+
+    const [templates, setTemplates] = useState([])
     const [selectedTemplateId, setSelectedTemplateId] = useState('')
 
     const [name, setName] = useState('')
@@ -65,7 +54,7 @@ export default function CurrentLocationPage({
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez')
+            setHiba('You do not have permission for this action')
             return
         }
         setHiba(err?.message || alapUzenet)
@@ -98,42 +87,19 @@ export default function CurrentLocationPage({
         setSelectedTemplateId(val)
         if (!val) return
 
-        const tpl = templateLocations.find((item) => String(getLocationId(item)) === String(val))
-        if (!tpl) return
+        const sablon = templates.find((item) => String(getLocationId(item)) === String(val))
+        if (!sablon) return
 
-        setName(tpl?.name ?? '')
-        setType(tpl?.type ?? '')
-        setDesc(tpl?.desc ?? '')
-        setDmNote(tpl?.dmNote ?? '')
-        setSiker(`Sablon betöltve: "${tpl?.name ?? 'Névtelen sablon'}".`)
+        setName(sablon?.name ?? '')
+        setType(sablon?.type ?? '')
+        setDesc(sablon?.desc ?? '')
+        setDmNote(sablon?.dmNote ?? '')
     }
 
     async function betoltes(targetId, fallbackObj = null) {
         setTolt(true)
         setHiba('')
-
         try {
-            const me = await getCurrentUser(token).catch(() => null)
-            if (me) setCurrentUser(me)
-
-            const listRes = await fetch('/api/locations?page=0&size=500', {
-                method: 'GET',
-                headers: { Authorization: 'Bearer ' + token },
-            })
-
-            if (listRes.status === 401) {
-                onKilepes?.()
-                return
-            }
-
-            let allLocations = []
-            if (listRes.ok) {
-                allLocations = kicsomagolLista(await listRes.json())
-                setTemplateLocations(allLocations.filter((l) => Boolean(l?.isTemplate)))
-            } else {
-                setTemplateLocations([])
-            }
-
             if (targetId == null) {
                 uresUrlap()
                 return
@@ -145,7 +111,7 @@ export default function CurrentLocationPage({
 
             const res = await fetch(`/api/locations/${targetId}`, {
                 method: 'GET',
-                headers: { Authorization: 'Bearer ' + token },
+                headers: token ? { Authorization: 'Bearer ' + token } : {},
             })
 
             if (res.status === 401) {
@@ -159,27 +125,50 @@ export default function CurrentLocationPage({
                 return
             }
 
-            const found = allLocations.find(
-                (l) => String(getLocationId(l)) === String(targetId)
-            )
-            if (found) {
-                kitoltMezoket(found)
-                return
-            }
-
             if (!fallbackObj) {
-                const err = new Error(
-                    `Hiba a helyszín betöltésekor`
-                )
+                const err = new Error('Error loading location')
                 err.status = res.status
                 throw err
             }
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült betölteni a helyszín adatait.')
+            kezeliHibat(err, 'Failed to load location data.')
         } finally {
             setTolt(false)
         }
     }
+
+    useEffect(() => {
+        if (!isNewMode) return
+
+        let aktiv = true
+        async function betoltSablonokat() {
+            try {
+                const res = await fetch('/api/locations/templates', {
+                    method: 'GET',
+                    headers: token ? { Authorization: 'Bearer ' + token } : {},
+                })
+                if (res.status === 401) {
+                    onKilepes?.()
+                    return
+                }
+                if (!res.ok || !aktiv) return
+
+                const data = await res.json()
+                const sablonok = kicsomagolLista(data)
+                    .sort((a, b) => (a?.name || '').localeCompare(b?.name || ''))
+                if (aktiv) {
+                    setTemplates(sablonok)
+                }
+            } catch {
+                // Keep empty form usable if templates fail to load
+            }
+        }
+
+        betoltSablonokat()
+        return () => {
+            aktiv = false
+        }
+    }, [token, isNewMode, onKilepes])
 
     useEffect(() => {
         const nextId = locationId ?? getLocationId(initialLocation) ?? null
@@ -196,23 +185,35 @@ export default function CurrentLocationPage({
 
         const trimmedName = name.trim()
         if (!trimmedName) {
-            setHiba('Add meg a helyszín nevét.')
+            setHiba('Enter a location name.')
             return
         }
 
-        const resolvedOwner = getOwnerId(locationObj, currentUser?.id)
-        if (resolvedOwner == null) {
-            setHiba('Nem sikerült azonosítani a tulajdonost (bejelentkezett felhasználó).')
+        let ownerId = getOwnerId(locationObj)
+        try {
+            const me = await getCurrentUser(token)
+            if (ownerId == null) {
+                ownerId = me?.id ?? null
+            }
+        } catch {
+            if (ownerId == null) {
+                setHiba('Authentication error')
+                return
+            }
+        }
+
+        if (ownerId == null) {
+            setHiba('Failed to determine location owner.')
             return
         }
 
         const payload = {
             name: trimmedName,
             type: type.trim() || null,
-            isTemplate: false,
             desc: desc.trim() || null,
             dmNote: dmNote.trim() || null,
-            user: resolvedOwner,
+            isTemplate: false,
+            user: Number(ownerId),
         }
 
         setMentesFolyamatban(true)
@@ -233,9 +234,7 @@ export default function CurrentLocationPage({
                 }
 
                 if (!res.ok) {
-                    const err = new Error(
-                        `Hiba létrehozáskor`
-                    )
+                    const err = new Error('Error creating location')
                     err.status = res.status
                     throw err
                 }
@@ -247,18 +246,19 @@ export default function CurrentLocationPage({
                 if (createdId != null) {
                     setActiveLocationId(createdId)
                     setLocationObj(createdObj)
+                    setSelectedTemplateId('')
                     onLocationCreated?.(createdId, createdObj)
-                    setSiker('Új helyszín létrehozva.')
+                    setSiker('New location created.')
                     await betoltes(createdId, createdObj)
                 } else {
-                    setSiker('Új helyszín létrehozva.')
+                    setSiker('New location created.')
                 }
             } else {
                 const res = await fetch(`/api/locations/${activeLocationId}`, {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
-                        Authorization: 'Bearer ' + token,
+                        ...(token ? { Authorization: 'Bearer ' + token } : {}),
                     },
                     body: JSON.stringify(payload),
                 })
@@ -269,18 +269,16 @@ export default function CurrentLocationPage({
                 }
 
                 if (!res.ok) {
-                    const err = new Error(
-                        `Hiba a módosításkor`
-                    )
+                    const err = new Error('Error updating location')
                     err.status = res.status
                     throw err
                 }
 
-                setSiker('Helyszín módosításai elmentve.')
+                setSiker('Location changes saved.')
                 await betoltes(activeLocationId)
             }
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült menteni a helyszínt.')
+            kezeliHibat(err, 'Failed to save location.')
         } finally {
             setMentesFolyamatban(false)
         }
@@ -292,28 +290,24 @@ export default function CurrentLocationPage({
                 <div>
                     <h1>
                         {isNewMode
-                            ? 'Új helyszín'
+                            ? 'New Location'
                             : locationObj?.name
-                                ? `${locationObj.name} – Módosítás`
-                                : 'Helyszín módosítása'}
+                                ? `${locationObj.name} – Edit`
+                                : 'Edit Location'}
                     </h1>
-                    {currentUser && (
-                        <span>
-                            Tulajdonos: <strong>{currentUser.username}</strong> (ID: {currentUser.id}
-                            {currentUser.type ? `, típus: ${currentUser.type}` : ''})
-                        </span>
-                    )}
                 </div>
 
                 <div className="dnd-camp-gombok">
                     {onVissza && (
                         <button type="button" onClick={onVissza}>
-                            Vissza a helyszínekhez
+                            Back to Locations
                         </button>
                     )}
-                    <button type="button" onClick={onKilepes}>
-                        Kilépés
-                    </button>
+                    {onKilepes && (
+                        <button type="button" onClick={onKilepes}>
+                            Logout
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -321,11 +315,38 @@ export default function CurrentLocationPage({
             {siker && <p className="dnd-camp-siker">{siker}</p>}
 
             {tolt ? (
-                <p className="dnd-camp-lap">Helyszín betöltése...</p>
+                <p className="dnd-camp-lap">Loading location...</p>
             ) : !isNewMode && !locationObj ? (
-                <p className="dnd-camp-lap">A kiválasztott helyszín nem található.</p>
+                <p className="dnd-camp-lap">Selected location not found.</p>
             ) : (
                 <form className="dnd-camp-lap" onSubmit={handleSave}>
+                    {isNewMode && (
+                        <div className="dnd-camp-meta-mezo" style={{ marginBottom: '1rem' }}>
+                            <span className="dnd-camp-felirat">FILL FROM TEMPLATE</span>
+                            <select
+                                className="dnd-camp-input"
+                                value={selectedTemplateId}
+                                onChange={handleTemplateSelect}
+                            >
+                                <option value="">
+                                    {templates.length > 0
+                                        ? '-- Select a template (optional) --'
+                                        : '-- No templates available --'}
+                                </option>
+                                {templates.map((t, idx) => {
+                                    const tplId = getLocationId(t)
+                                    if (tplId == null) return null
+                                    return (
+                                        <option key={tplId ?? idx} value={String(tplId)}>
+                                            {t.name}
+                                            {t.type ? ` (${t.type})` : ''}
+                                        </option>
+                                    )
+                                })}
+                            </select>
+                        </div>
+                    )}
+
                     <div className="dnd-camp-top">
                         <div className="dnd-camp-nev-doboz">
                             <input
@@ -336,12 +357,12 @@ export default function CurrentLocationPage({
                                 onChange={(e) => setName(e.target.value)}
                                 required
                             />
-                            <span className="dnd-camp-felirat">HELYSZÍN NÉV *</span>
+                            <span className="dnd-camp-felirat">LOCATION NAME *</span>
                         </div>
 
                         <div className="dnd-camp-meta-racs">
                             <div className="dnd-camp-meta-mezo">
-                                <span className="dnd-camp-felirat">TÍPUS</span>
+                                <span className="dnd-camp-felirat">TYPE</span>
                                 <input
                                     type="text"
                                     className="dnd-camp-input"
@@ -349,51 +370,29 @@ export default function CurrentLocationPage({
                                     onChange={(e) => setType(e.target.value)}
                                 />
                             </div>
-
-                            <div className="dnd-camp-meta-mezo">
-                                <span className="dnd-camp-felirat">SABLON HELYSZÍNEK</span>
-                                <select
-                                    className="dnd-camp-select"
-                                    value={selectedTemplateId}
-                                    onChange={handleTemplateSelect}
-                                >
-                                    <option value="">-- Válassz sablont --</option>
-                                    {templateLocations.map((tpl, idx) => {
-                                        const tplId = getLocationId(tpl)
-                                        if (tplId == null) return null
-                                        return (
-                                            <option key={tplId ?? idx} value={String(tplId)}>
-                                                {getLocationLabel(tpl)}
-                                            </option>
-                                        )
-                                    })}
-                                </select>
-                            </div>
                         </div>
                     </div>
 
                     <div className="dnd-camp-fo-racs">
                         <div className="dnd-camp-oszlop">
                             <div className="dnd-camp-blokk">
-                                <h2 className="dnd-camp-blokk-cim">LEÍRÁS</h2>
+                                <h2 className="dnd-camp-blokk-cim">DESCRIPTION</h2>
                                 <textarea
                                     className="dnd-camp-textarea"
                                     value={desc}
                                     onChange={(e) => setDesc(e.target.value)}
                                 />
-                                <span className="dnd-camp-lab">HELYSZÍN LEÍRÁSA</span>
+                                <span className="dnd-camp-lab">LOCATION DESCRIPTION</span>
                             </div>
-                        </div>
 
-                        <div className="dnd-camp-oszlop">
                             <div className="dnd-camp-blokk">
-                                <h2 className="dnd-camp-blokk-cim">DM JEGYZET</h2>
+                                <h2 className="dnd-camp-blokk-cim">DM NOTES</h2>
                                 <textarea
                                     className="dnd-camp-textarea"
                                     value={dmNote}
                                     onChange={(e) => setDmNote(e.target.value)}
                                 />
-                                <span className="dnd-camp-lab">TITKOS DM JEGYZETEK</span>
+                                <span className="dnd-camp-lab">DM NOTES</span>
                             </div>
                         </div>
                     </div>
@@ -401,10 +400,10 @@ export default function CurrentLocationPage({
                     <div className="dnd-camp-mentes-sor">
                         <button type="submit" disabled={mentesFolyamatban || tolt}>
                             {mentesFolyamatban
-                                ? 'Mentés...'
+                                ? 'Saving...'
                                 : isNewMode
-                                    ? 'Létrehozás'
-                                    : 'Módosítások mentése'}
+                                    ? 'Create'
+                                    : 'Save Changes'}
                         </button>
                     </div>
                 </form>

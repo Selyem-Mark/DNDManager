@@ -1,7 +1,7 @@
 package hu.unideb.inf.DNDManager.service.impl;
 
 import hu.unideb.inf.DNDManager.data.entity.UserEntity;
-import hu.unideb.inf.DNDManager.data.repository.UserRepository;
+import hu.unideb.inf.DNDManager.data.repository.*;
 import hu.unideb.inf.DNDManager.service.UserCrudService;
 import hu.unideb.inf.DNDManager.service.dto.UserCreateRequest;
 import hu.unideb.inf.DNDManager.service.dto.UserResponse;
@@ -30,6 +30,13 @@ public class UserCrudServiceImpl implements UserCrudService {
             "id",  "username", "email", "nem");
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final SpellRepository spellRepository;
+    private final CampRepository campRepository;
+    private final MonsterRepository monsterRepository;
+    private final LocationRepository locationRepository;
+    private final CharacterRepository characterRepository;
+    private final FeatRepository featRepository;
+
 
     private void uniqeTest(String username ,String email,Long id) {
         boolean emailFoglalt = id == null
@@ -91,11 +98,41 @@ public class UserCrudServiceImpl implements UserCrudService {
         Page<UserEntity> entities = username == null || username.isBlank()?userRepository.findAll(limited):userRepository.findAllByUsernameContainingIgnoreCase(username, limited);
         return entities.map(userMapper::toResponse);
     }
+    private void cleanupUserDependencies(Long userId) {
+        campRepository.deleteCampCharactersByDmId(userId);
+        campRepository.deleteCampMonstersByDmId(userId);
+        campRepository.deleteCampsByDmId(userId);
+
+        characterRepository.deleteCampCharactersByPlayerId(userId);
+        characterRepository.deleteCharacterClassesByPlayerId(userId);
+        characterRepository.deleteSpellSlotsByPlayerId(userId);
+        characterRepository.deleteCharacterFeatsByPlayerId(userId);
+        characterRepository.deleteCharacterSpellsByPlayerId(userId);
+        characterRepository.deleteCharactersByPlayerId(userId);
+
+        featRepository.deleteCharacterFeatsByFeatOwnerId(userId);
+        featRepository.deleteFeatBonusesByFeatOwnerId(userId);
+        featRepository.deleteFeatsByOwnerId(userId);
+
+        spellRepository.deleteCharacterSpellsBySpellOwnerId(userId);
+        spellRepository.deleteSpellsByOwnerId(userId);
+
+        monsterRepository.deleteCampMonstersByMonsterOwnerId(userId);
+        monsterRepository.deleteMonstersByOwnerId(userId);
+
+        locationRepository.unlinkLocationFromCampsByOwnerId(userId);
+        locationRepository.deleteLocationsByOwnerId(userId);
+    }
 
     @Override
     @Transactional
     public void deleteById(Long id) {
-        userRepository.delete(findEntityById(id));
+        if (id != null && id == 1L) {
+            throw new IllegalArgumentException("Template user (#1) cannot be deleted.");
+        }
+        UserEntity user = findEntityById(id);
+        cleanupUserDependencies(user.getId());
+        userRepository.delete(user);
     }
 
     @Override

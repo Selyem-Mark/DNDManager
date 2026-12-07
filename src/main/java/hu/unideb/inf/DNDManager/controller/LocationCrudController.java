@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/locations")
@@ -32,11 +33,15 @@ public class LocationCrudController {
         return ResponseEntity.created(location).body(response);
     }
 
-    @GetMapping
-    public Page<LocationResponse> findAll(
-            @RequestParam(required = false) @Size(max = 100) String name,
-            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        return locationService.findAll(name, pageable);
+    @PutMapping("/{id}")
+    public LocationResponse update(@PathVariable @Positive Long id,
+                                   @Valid @RequestBody LocationUpdateRequest request) {
+        return locationService.update(id, request);
+    }
+
+    @GetMapping("/templates")
+    public ResponseEntity<List<LocationResponse>> getTemplates() {
+        return ResponseEntity.ok(locationService.findAllTemplates());
     }
 
     @GetMapping("/{id}")
@@ -44,10 +49,11 @@ public class LocationCrudController {
         return locationService.findById(id);
     }
 
-    @PutMapping("/{id}")
-    public LocationResponse update(@PathVariable @Positive Long id,
-                                   @Valid @RequestBody LocationUpdateRequest request) {
-        return locationService.update(id, request);
+    @GetMapping
+    public Page<LocationResponse> findAll(
+            @RequestParam(required = false) @Size(max = 100) String name,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        return locationService.findAll(name, pageable);
     }
 
     @DeleteMapping("/{id}")

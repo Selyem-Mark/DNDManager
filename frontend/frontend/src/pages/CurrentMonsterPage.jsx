@@ -1,28 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import './CurrentCampPage.css'
 import { getCurrentUser } from '../api.js'
 
 function kicsomagolLista(adat) {
     if (Array.isArray(adat)) return adat
     if (Array.isArray(adat?.content)) return adat.content
     return []
-}
-
-function parseJwtPayload(token) {
-    if (!token) return null
-    try {
-        const parts = token.split('.')
-        if (parts.length !== 3) return null
-        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-        const json = decodeURIComponent(
-            atob(base64)
-                .split('')
-                .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-                .join('')
-        )
-        return JSON.parse(json)
-    } catch {
-        return null
-    }
 }
 
 function getOwnerId(monster) {
@@ -36,51 +19,34 @@ function getOwnerId(monster) {
     )
 }
 
-function normalizeNullableString(val) {
-    if (val == null) return null
-    const trimmed = String(val).trim()
-    return trimmed === '' ? null : trimmed
-}
-
-function normalizeNullableNumber(val) {
-    if (val == null || String(val).trim() === '') return null
-    const num = Number(val)
-    return Number.isNaN(num) ? null : num
-}
-
 export default function CurrentMonsterPage({
                                                token,
                                                monsterId,
-                                               initialMonster = null,
-                                               onNavigalas,
+                                               initialMonster,
+                                               onMonsterCreated,
                                                onVissza,
                                                onKilepes,
                                            }) {
-    const [currentUser, setCurrentUser] = useState(null)
-    const [monster, setMonster] = useState(initialMonster)
+    const [activeMonsterId, setActiveMonsterId] = useState(monsterId ?? null)
+    const [monsterObj, setMonsterObj] = useState(initialMonster ?? null)
 
-    const [name, setName] = useState(initialMonster?.name ?? '')
-    const [type, setType] = useState(initialMonster?.type ?? '')
-    const [maxHp, setMaxHp] = useState(initialMonster?.maxHp ?? initialMonster?.hp ?? '')
-    const [ac, setAc] = useState(initialMonster?.ac ?? '')
-    const [dl, setDl] = useState(initialMonster?.dl ?? '')
+    const [templates, setTemplates] = useState([])
+    const [selectedTemplateId, setSelectedTemplateId] = useState('')
+
+    const [name, setName] = useState('')
+    const [type, setType] = useState('')
+    const [maxHp, setMaxHp] = useState('')
+    const [ac, setAc] = useState('')
+    const [dl, setDl] = useState('')
+    const [desc, setDesc] = useState('')
+    const [dmNote, setDmNote] = useState('')
 
     const [tolt, setTolt] = useState(false)
-    const [mentesTolt, setMentesTolt] = useState(false)
+    const [mentesFolyamatban, setMentesFolyamatban] = useState(false)
     const [hiba, setHiba] = useState('')
     const [siker, setSiker] = useState('')
 
-    const jwtPayload = useMemo(() => parseJwtPayload(token), [token])
-    const currentUserId =
-        currentUser?.id ?? jwtPayload?.userId ?? jwtPayload?.id ?? jwtPayload?.uid ?? null
-
-    const headers = useMemo(
-        () => ({
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        }),
-        [token]
-    )
+    const isNewMode = activeMonsterId == null
 
     function kezeliHibat(err, alapUzenet) {
         if (err?.status === 401) {
@@ -88,36 +54,75 @@ export default function CurrentMonsterPage({
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez')
+            setHiba('You do not have permission for this action')
             return
         }
         setHiba(err?.message || alapUzenet)
     }
 
-    function applyMonsterToForm(m) {
-        setMonster(m)
-        setName(m?.name ?? '')
-        setType(m?.type ?? '')
-        setMaxHp(m?.maxHp ?? m?.hp ?? '')
-        setAc(m?.ac ?? '')
-        setDl(m?.dl ?? '')
+    function uresUrlap() {
+        setMonsterObj(null)
+        setSelectedTemplateId('')
+        setName('')
+        setType('')
+        setMaxHp('')
+        setAc('')
+        setDl('')
+        setDesc('')
+        setDmNote('')
     }
 
-    async function betoltes() {
-        const targetId = monsterId ?? initialMonster?.id
-        if (targetId == null) {
-            setHiba('Nincs kiválasztott szörny.')
-            return
+    function kitoltMezoket(adat) {
+        const obj = adat?.monster ?? adat
+        setMonsterObj(obj)
+        if (obj?.id != null) {
+            setActiveMonsterId(obj.id)
         }
+        setName(obj?.name ?? '')
+        setType(obj?.type ?? '')
+        const hpVal = obj?.maxHp ?? obj?.hp
+        setMaxHp(hpVal != null ? String(hpVal) : '')
+        setAc(obj?.ac != null ? String(obj.ac) : '')
+        setDl(obj?.dl != null ? String(obj.dl) : '')
+        setDesc(obj?.desc ?? '')
+        setDmNote(obj?.dmNote ?? '')
+    }
 
+    function handleTemplateSelect(e) {
+        const val = e.target.value
+        setSelectedTemplateId(val)
+        if (!val) return
+
+        const sablon = templates.find((t) => String(t?.id) === String(val))
+        if (!sablon) return
+
+        setName(sablon.name ?? '')
+        setType(sablon.type ?? '')
+        const hpVal = sablon.maxHp ?? sablon.hp
+        setMaxHp(hpVal != null ? String(hpVal) : '')
+        setAc(sablon.ac != null ? String(sablon.ac) : '')
+        setDl(sablon.dl != null ? String(sablon.dl) : '')
+        setDesc(sablon.desc ?? '')
+        setDmNote(sablon.dmNote ?? '')
+    }
+
+    async function betoltes(targetId, fallbackObj = null) {
         setTolt(true)
         setHiba('')
-
         try {
-            const mePromise = getCurrentUser(token).catch(() => null)
-            const singlePromise = fetch(`/api/monsters/${targetId}`, { headers })
-            const [me, res] = await Promise.all([mePromise, singlePromise])
-            if (me) setCurrentUser(me)
+            if (targetId == null) {
+                uresUrlap()
+                return
+            }
+
+            if (fallbackObj && String(fallbackObj?.id) === String(targetId)) {
+                kitoltMezoket(fallbackObj)
+            }
+
+            const res = await fetch(`/api/monsters/${targetId}`, {
+                method: 'GET',
+                headers: token ? { Authorization: 'Bearer ' + token } : {},
+            })
 
             if (res.status === 401) {
                 onKilepes?.()
@@ -126,232 +131,344 @@ export default function CurrentMonsterPage({
 
             if (res.ok) {
                 const data = await res.json()
-                applyMonsterToForm(data?.monster ?? data)
+                kitoltMezoket(data)
                 return
             }
 
-            // Ha nincs külön GET /api/monsters/{id}, megpróbáljuk a listából kikeresni
-            const listRes = await fetch('/api/monsters?page=0&size=200', { headers })
-            if (listRes.status === 401) {
-                onKilepes?.()
-                return
+            if (!fallbackObj) {
+                const err = new Error('Error loading monster')
+                err.status = res.status
+                throw err
             }
-            if (listRes.ok) {
-                const listData = await listRes.json()
-                const talalat = kicsomagolLista(listData).find(
-                    (m) => String(m?.id) === String(targetId)
-                )
-                if (talalat) {
-                    applyMonsterToForm(talalat)
-                    return
-                }
-            }
-
-            if (initialMonster) {
-                applyMonsterToForm(initialMonster)
-                return
-            }
-
-            const err = new Error(
-                `Hiba a szörny betöltésekor`
-            )
-            err.status = res.status
-            throw err
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült betölteni a szörny adatait.')
+            kezeliHibat(err, 'Failed to load monster data.')
         } finally {
             setTolt(false)
         }
     }
 
     useEffect(() => {
-        setSiker('')
-        if (initialMonster && String(initialMonster.id) === String(monsterId)) {
-            applyMonsterToForm(initialMonster)
-        }
-        betoltes()
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [token, monsterId])
+        if (!isNewMode) return
 
-    async function handleMentes(e) {
+        let aktiv = true
+        async function betoltSablonokat() {
+            try {
+                const res = await fetch('/api/monsters/templates', {
+                    method: 'GET',
+                    headers: token ? { Authorization: 'Bearer ' + token } : {},
+                })
+                if (res.status === 401) {
+                    onKilepes?.()
+                    return
+                }
+                if (!res.ok || !aktiv) return
+
+                const data = await res.json()
+                const sablonok = kicsomagolLista(data)
+                    .sort((a, b) => (a?.name || '').localeCompare(b?.name || ''))
+                if (aktiv) {
+                    setTemplates(sablonok)
+                }
+            } catch {
+                // Keep empty form usable if templates fail to load
+            }
+        }
+
+        betoltSablonokat()
+        return () => {
+            aktiv = false
+        }
+    }, [token, isNewMode, onKilepes])
+
+    useEffect(() => {
+        const nextId = monsterId ?? initialMonster?.id ?? null
+        setActiveMonsterId(nextId)
+        setSiker('')
+        betoltes(nextId, initialMonster ?? null)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, monsterId, initialMonster])
+
+    async function handleSave(e) {
         e.preventDefault()
         setHiba('')
         setSiker('')
 
-        const targetId = monster?.id ?? monsterId
-        if (targetId == null) {
-            setHiba('Hiányzik a módosítandó szörny azonosítója.')
+        const trimmedName = name.trim()
+        if (!trimmedName) {
+            setHiba('Enter a monster name.')
             return
         }
 
-        if (!name.trim()) {
-            setHiba('A szörny nevének megadása kötelező.')
+        const parsedHp = maxHp.trim() === '' ? null : Number(maxHp)
+        if (parsedHp != null && (Number.isNaN(parsedHp) || parsedHp < 0)) {
+            setHiba('Max HP cannot be negative or invalid.')
             return
         }
 
-        const ownerId = getOwnerId(monster) ?? currentUserId
+        const parsedAc = ac.trim() === '' ? null : Number(ac)
+        if (parsedAc != null && (Number.isNaN(parsedAc) || parsedAc < 0)) {
+            setHiba('AC cannot be negative or invalid.')
+            return
+        }
+
+        const parsedDl = dl.trim() === '' ? null : Number(dl)
+        if (parsedDl != null && (Number.isNaN(parsedDl) || parsedDl < 0)) {
+            setHiba('Danger level cannot be negative or invalid.')
+            return
+        }
+
+        let ownerId = getOwnerId(monsterObj)
+        try {
+            const me = await getCurrentUser(token)
+            if (ownerId == null) {
+                ownerId = me?.id ?? null
+            }
+        } catch {
+            if (ownerId == null) {
+                setHiba('Authentication error')
+                return
+            }
+        }
+
         if (ownerId == null) {
-            setHiba('Nem sikerült meghatározni a szörny tulajdonosát.')
+            setHiba('Failed to determine monster owner.')
             return
         }
 
         const payload = {
-            name: name.trim(),
+            name: trimmedName,
+            type: type.trim() || null,
+            maxHp: parsedHp,
+            ac: parsedAc,
+            dl: parsedDl,
+            desc: desc.trim() || null,
+            dmNote: dmNote.trim() || null,
+            isTemplate: false,
             user: Number(ownerId),
-            type: normalizeNullableString(type),
-            maxHp: normalizeNullableNumber(maxHp),
-            ac: normalizeNullableNumber(ac),
-            dl: normalizeNullableNumber(dl),
         }
 
-        setMentesTolt(true)
+        setMentesFolyamatban(true)
         try {
-            const res = await fetch(`/api/monsters/${targetId}`, {
-                method: 'PUT',
-                headers,
-                body: JSON.stringify(payload),
-            })
+            if (isNewMode) {
+                const res = await fetch('/api/monsters', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: 'Bearer ' + token,
+                    },
+                    body: JSON.stringify(payload),
+                })
 
-            if (res.status === 401) {
-                onKilepes?.()
-                return
+                if (res.status === 401) {
+                    onKilepes?.()
+                    return
+                }
+
+                if (!res.ok) {
+                    const err = new Error('Error creating monster')
+                    err.status = res.status
+                    throw err
+                }
+
+                const createdData = await res.json().catch(() => null)
+                const createdObj = createdData?.monster ?? createdData
+                const createdId = createdObj?.id ?? null
+
+                if (createdId != null) {
+                    setActiveMonsterId(createdId)
+                    setMonsterObj(createdObj)
+                    setSelectedTemplateId('')
+                    onMonsterCreated?.(createdId, createdObj)
+                    setSiker('New monster created.')
+                    await betoltes(createdId, createdObj)
+                } else {
+                    setSiker('New monster created.')
+                }
+            } else {
+                const res = await fetch(`/api/monsters/${activeMonsterId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+                    },
+                    body: JSON.stringify(payload),
+                })
+
+                if (res.status === 401) {
+                    onKilepes?.()
+                    return
+                }
+
+                if (!res.ok) {
+                    const err = new Error('Error updating monster')
+                    err.status = res.status
+                    throw err
+                }
+
+                setSiker('Monster changes saved.')
+                await betoltes(activeMonsterId)
             }
-
-            if (!res.ok) {
-                const err = new Error(
-                    `Hiba a szörny módosításakor`
-                )
-                err.status = res.status
-                throw err
-            }
-
-            const updatedData = await res.json().catch(() => null)
-            const frissSzorny = updatedData?.monster ?? updatedData ?? { ...monster, ...payload }
-            applyMonsterToForm(frissSzorny)
-            setSiker(`"${payload.name}" sikeresen módosítva.`)
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült módosítani a szörnyet.')
+            kezeliHibat(err, 'Failed to save monster.')
         } finally {
-            setMentesTolt(false)
+            setMentesFolyamatban(false)
         }
-    }
-
-    function handleVisszaClick() {
-        if (typeof onVissza === 'function') {
-            onVissza()
-            return
-        }
-        onNavigalas?.('monsters')
     }
 
     return (
-        <div className="oldal">
-            <div className="kartya">
-                <h1>
-                    {monster?.name
-                        ? `${monster.name} – Módosítás`
-                        : `Szörny #${monsterId ?? ''} – Módosítás`}
-                </h1>
-                {currentUser && (
-                    <p>
-                        Bejelentkezve: <strong>{currentUser.username}</strong> (#{currentUser.id} –{' '}
-                        {currentUser.type})
-                    </p>
-                )}
-                <div className="gombok">
-                    <button type="button" onClick={handleVisszaClick}>
-                        Vissza a szörnyekhez
-                    </button>
-                    <button type="button" onClick={onKilepes}>
-                        Kilépés
-                    </button>
+        <div className="dnd-camp-oldal">
+            <div className="dnd-camp-fejlec-sav">
+                <div>
+                    <h1>
+                        {isNewMode
+                            ? 'New Monster'
+                            : monsterObj?.name
+                                ? `${monsterObj.name} – Edit`
+                                : 'Edit Monster'}
+                    </h1>
+                </div>
+
+                <div className="dnd-camp-gombok">
+                    {onVissza && (
+                        <button type="button" onClick={onVissza}>
+                            Back to Monsters
+                        </button>
+                    )}
+                    {onKilepes && (
+                        <button type="button" onClick={onKilepes}>
+                            Logout
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {hiba && <p className="hiba">{hiba}</p>}
-            {siker && <p>{siker}</p>}
+            {hiba && <p className="dnd-camp-hiba">{hiba}</p>}
+            {siker && <p className="dnd-camp-siker">{siker}</p>}
 
-            <div className="kartya">
-                <h2>Szörny adatainak módosítása</h2>
-                {tolt ? (
-                    <p>Szörny adatainak betöltése...</p>
-                ) : (
-                    <form onSubmit={handleMentes} className="urlap">
-                        <div>
-                            <label htmlFor="modMonsterNev">Név (kötelező)</label>
+            {tolt ? (
+                <p className="dnd-camp-lap">Loading monster...</p>
+            ) : !isNewMode && !monsterObj ? (
+                <p className="dnd-camp-lap">Selected monster not found.</p>
+            ) : (
+                <form className="dnd-camp-lap" onSubmit={handleSave}>
+                    {isNewMode && (
+                        <div className="dnd-camp-meta-mezo" style={{ marginBottom: '1rem' }}>
+                            <span className="dnd-camp-felirat">FILL FROM TEMPLATE</span>
+                            <select
+                                className="dnd-camp-input"
+                                value={selectedTemplateId}
+                                onChange={handleTemplateSelect}
+                            >
+                                <option value="">
+                                    {templates.length > 0
+                                        ? '-- Select a template (optional) --'
+                                        : '-- No templates available --'}
+                                </option>
+                                {templates.map((t) => (
+                                    <option key={t.id} value={String(t.id)}>
+                                        {t.name}
+                                        {t.type ? ` (${t.type})` : ''}
+                                        {t.dl != null ? ` • DL ${t.dl}` : ''}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+
+                    <div className="dnd-camp-top">
+                        <div className="dnd-camp-nev-doboz">
                             <input
-                                id="modMonsterNev"
                                 type="text"
+                                className="dnd-camp-input"
+                                style={{ fontSize: '1.15rem', fontWeight: 700 }}
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
-                                placeholder="Szörny neve..."
-                                disabled={mentesTolt}
+                                required
                             />
+                            <span className="dnd-camp-felirat">MONSTER NAME *</span>
                         </div>
 
-                        <div>
-                            <label htmlFor="modMonsterTipus">Típus (opcionális)</label>
-                            <input
-                                id="modMonsterTipus"
-                                type="text"
-                                value={type}
-                                onChange={(e) => setType(e.target.value)}
-                                placeholder="Üresen hagyható"
-                                disabled={mentesTolt}
-                            />
-                        </div>
+                        <div className="dnd-camp-meta-racs">
+                            <div className="dnd-camp-meta-mezo">
+                                <span className="dnd-camp-felirat">TYPE</span>
+                                <input
+                                    type="text"
+                                    className="dnd-camp-input"
+                                    value={type}
+                                    onChange={(e) => setType(e.target.value)}
+                                />
+                            </div>
 
-                        <div>
-                            <label htmlFor="modMonsterMaxHp">Max HP (opcionális)</label>
-                            <input
-                                id="modMonsterMaxHp"
-                                type="number"
-                                value={maxHp}
-                                onChange={(e) => setMaxHp(e.target.value)}
-                                placeholder="Üresen hagyható"
-                                disabled={mentesTolt}
-                            />
-                        </div>
+                            <div className="dnd-camp-meta-mezo">
+                                <span className="dnd-camp-felirat">MAX HP</span>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    className="dnd-camp-input"
+                                    value={maxHp}
+                                    onChange={(e) => setMaxHp(e.target.value)}
+                                />
+                            </div>
 
-                        <div>
-                            <label htmlFor="modMonsterAc">AC (opcionális)</label>
-                            <input
-                                id="modMonsterAc"
-                                type="number"
-                                value={ac}
-                                onChange={(e) => setAc(e.target.value)}
-                                placeholder="Üresen hagyható"
-                                disabled={mentesTolt}
-                            />
-                        </div>
+                            <div className="dnd-camp-meta-mezo">
+                                <span className="dnd-camp-felirat">AC</span>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    className="dnd-camp-input"
+                                    value={ac}
+                                    onChange={(e) => setAc(e.target.value)}
+                                />
+                            </div>
 
-                        <div>
-                            <label htmlFor="modMonsterDl">DL (opcionális)</label>
-                            <input
-                                id="modMonsterDl"
-                                type="number"
-                                value={dl}
-                                onChange={(e) => setDl(e.target.value)}
-                                placeholder="Üresen hagyható"
-                                disabled={mentesTolt}
-                            />
+                            <div className="dnd-camp-meta-mezo">
+                                <span className="dnd-camp-felirat">DANGER LEVEL</span>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    className="dnd-camp-input"
+                                    value={dl}
+                                    onChange={(e) => setDl(e.target.value)}
+                                />
+                            </div>
                         </div>
+                    </div>
 
-                        <div className="gombok">
-                            <button type="submit" disabled={mentesTolt}>
-                                {mentesTolt ? 'Mentés...' : 'Mentés'}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleVisszaClick}
-                                disabled={mentesTolt}
-                            >
-                                Mégse
-                            </button>
+                    <div className="dnd-camp-fo-racs">
+                        <div className="dnd-camp-oszlop">
+                            <div className="dnd-camp-blokk">
+                                <h2 className="dnd-camp-blokk-cim">DESCRIPTION</h2>
+                                <textarea
+                                    className="dnd-camp-textarea"
+                                    value={desc}
+                                    onChange={(e) => setDesc(e.target.value)}
+                                />
+                                <span className="dnd-camp-lab">MONSTER DESCRIPTION</span>
+                            </div>
+
+                            <div className="dnd-camp-blokk">
+                                <h2 className="dnd-camp-blokk-cim">DM NOTES</h2>
+                                <textarea
+                                    className="dnd-camp-textarea"
+                                    value={dmNote}
+                                    onChange={(e) => setDmNote(e.target.value)}
+                                />
+                                <span className="dnd-camp-lab">DM NOTES</span>
+                            </div>
                         </div>
-                    </form>
-                )}
-            </div>
+                    </div>
+
+                    <div className="dnd-camp-mentes-sor">
+                        <button type="submit" disabled={mentesFolyamatban || tolt}>
+                            {mentesFolyamatban
+                                ? 'Saving...'
+                                : isNewMode
+                                    ? 'Create'
+                                    : 'Save Changes'}
+                        </button>
+                    </div>
+                </form>
+            )}
         </div>
     )
 }

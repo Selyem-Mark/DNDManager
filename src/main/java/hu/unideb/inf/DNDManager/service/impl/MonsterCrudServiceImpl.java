@@ -17,9 +17,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -38,6 +41,16 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
+    private Long resolveCurrentUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null) {
+            throw new BadRequestException("Authenticated user not found");
+        }
+        UserEntity currentUser = userRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return currentUser.getId();
+    }
+
     private MonsterEntity findEntityById(Long id) {
         return monsterRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Monster not found"));
@@ -50,8 +63,10 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
     @Override
     @Transactional
     public MonsterResponse save(MonsterCreateRequest request) {
-        UserEntity user = resolveUser(request.user());
+        Long targetUserId = request.user() != null ? request.user() : resolveCurrentUserId();
+        UserEntity user = resolveUser(targetUserId);
         MonsterEntity entity = monsterMapper.toEntity(request);
+        entity.setName(request.name().trim());
         entity.setUser(user);
         entity.setIsTemplate(Boolean.TRUE.equals(request.isTemplate()));
         return monsterMapper.toResponse(monsterRepository.save(entity));
@@ -66,6 +81,7 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
         }
         UserEntity user = resolveUser(request.user());
         monsterMapper.updateEntity(request, entity);
+        entity.setName(request.name().trim());
         entity.setUser(user);
         if (request.isTemplate() != null) {
             entity.setIsTemplate(request.isTemplate());
@@ -95,10 +111,22 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
                 Math.min(pageable.getPageSize(), 100),
                 sort
         );
+
+        Long currentUserId = resolveCurrentUserId();
         Page<MonsterEntity> page = (name == null || name.isBlank())
-                ? monsterRepository.findAll(limited)
-                : monsterRepository.findAllByNameContainingIgnoreCase(name, limited);
+                ? monsterRepository.findAllByIsTemplateFalseAndUser_Id(currentUserId, limited)
+                : monsterRepository.findAllByIsTemplateFalseAndUser_IdAndNameContainingIgnoreCase(
+                currentUserId, name.trim(), limited
+        );
         return page.map(monsterMapper::toResponse);
+    }
+
+    @Override
+    public List<MonsterResponse> findAllTemplates() {
+        return monsterRepository.findByIsTemplateTrueOrderByNameAsc()
+                .stream()
+                .map(monsterMapper::toResponse)
+                .toList();
     }
 
     @Override
@@ -106,7 +134,7 @@ public class MonsterCrudServiceImpl implements MonsterCrudService {
     public void deleteById(Long id) {
         MonsterEntity entity = findEntityById(id);
         if (isTemplate(entity)) {
-            throw new UnchangeableException("Template location cannot be deleted");
+            throw new UnchangeableException("Template monster cannot be deleted");
         }
         Long ownerId = entity.getUser() != null ? entity.getUser().getId() : null;
         currentUserService.checkOwnerOrAdmin(ownerId);

@@ -1,0 +1,112 @@
+[
+  {
+    "isTemplate": true,
+    "name": "Goblin",
+    "type": "Humanoid (goblinoid)",
+    "maxHp": 7,
+    "ac": 15,
+    "desc": "Small, nimble humanoids that rely on ambushes, crude traps, and strength in numbers.",
+    "dmNote": "Uses Nimble Escape (Disengage or Hide as a bonus action); great for early skirmishes.",
+    "dl": 0,
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Skeleton",
+    "type": "Undead",
+    "maxHp": 13,
+    "ac": 13,
+    "desc": "Animated bones of the dead that follow simple commands without fear, fatigue, or hesitation.",
+    "dmNote": "Vulnerable to bludgeoning damage and immune to poison.",
+    "dl": 0,
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Zombie",
+    "type": "Undead",
+    "maxHp": 22,
+    "ac": 8,
+    "desc": "Shambling corpses driven by dark magic to relentlessly advance on the living.",
+    "dmNote": "Undead Fortitude lets it sometimes drop to 1 HP instead of 0 unless hit by radiant or critical damage.",
+    "dl": 0,
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Bugbear",
+    "type": "Humanoid (goblinoid)",
+    "maxHp": 27,
+    "ac": 16,
+    "desc": "Large, hairy goblinoids that move with surprising stealth and strike brutally from surprise.",
+    "dmNote": "Brute adds extra weapon damage dice, and Surprise Attack deals extra damage on hit against surprised foes.",
+    "dl": 1,
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Ghoul",
+    "type": "Undead",
+    "maxHp": 22,
+    "ac": 12,
+    "desc": "Ravenous undead that haunt graveyards and battlefields, craving humanoid flesh.",
+    "dmNote": "Claws can paralyze humanoid targets; watch out for party members losing actions.",
+    "dl": 1,
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Owlbear",
+    "type": "Monstrosity",
+    "maxHp": 59,
+    "ac": 13,
+    "desc": "A fierce predator combining the heavy body of a bear with the keen senses and beak of a giant owl.",
+    "dmNote": "High HP and multiattack (beak + claws) make it a memorable wilderness threat.",
+    "dl": 3,
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Wight",
+    "type": "Undead",
+    "maxHp": 45,
+    "ac": 14,
+    "desc": "Malicious undead warriors fueled by hatred and dark necromantic energy.",
+    "dmNote": "Life Drain reduces target max HP until a long rest; can command a small pack of zombies.",
+    "dl": 3,
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Troll",
+    "type": "Giant",
+    "maxHp": 84,
+    "ac": 15,
+    "desc": " gangly, regeneration-blessed brutes with rubbery green skin and an insatiable appetite.",
+    "dmNote": "Regenerates HP at the start of its turn unless it took acid or fire damage in the previous round.",
+    "dl": 5,
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Young Red Dragon",
+    "type": "Dragon",
+    "maxHp": 178,
+    "ac": 18,
+    "desc": "Arrogant, fiery dragons already capable of threatening entire settlements and claiming hoards.",
+    "dmNote": "Fire Breath recharges on 5-6; position targets to manage AoE damage.",
+    "dl": 10,
+    "user": 1
+  },
+  {
+    "isTemplate": true,
+    "name": "Beholder",
+    "type": "Aberration",
+    "maxHp": 180,
+    "ac": 18,
+    "desc": "Paranoid, floating spheres of flesh crowned by a central eye and ten eyestalks, each projecting a distinct ray.",
+    "dmNote": "Uses Eye Rays + Antimagic Cone + legendary actions; terrain and cover heavily shape the fight.",
+    "dl": 13,
+    "user": 1
+  }
+]

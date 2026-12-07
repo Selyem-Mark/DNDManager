@@ -15,7 +15,7 @@ function getCampId(camp) {
 function getCampName(camp, fallbackId) {
     const name = camp?.name ?? camp?.title ?? camp?.campName
     if (name && String(name).trim()) return String(name).trim()
-    return fallbackId != null ? `Kampány #${fallbackId}` : 'Névtelen kampány'
+    return fallbackId != null ? `Campaign #${fallbackId}` : 'Unnamed Campaign'
 }
 
 function getCampDesc(camp) {
@@ -77,7 +77,7 @@ export default function CampPage({
             return
         }
         if (err?.status === 403) {
-            setHiba('Nincs jogosultságod ehhez a művelethez')
+            setHiba('You do not have permission for this action')
             return
         }
         setHiba(err?.message || alapUzenet)
@@ -104,9 +104,7 @@ export default function CampPage({
             }
 
             if (!campsRes.ok) {
-                const err = new Error(
-                    `Hiba a kampányok betöltésekor`
-                )
+                const err = new Error('Error loading campaigns')
                 err.status = campsRes.status
                 throw err
             }
@@ -115,7 +113,7 @@ export default function CampPage({
             setCampCharacters(ccRes && ccRes.ok ? kicsomagolLista(await ccRes.json()) : [])
             setCharacters(charRes && charRes.ok ? kicsomagolLista(await charRes.json()) : [])
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült betölteni a kampányokat.')
+            kezeliHibat(err, 'Failed to load campaigns.')
         } finally {
             setTolt(false)
         }
@@ -169,13 +167,13 @@ export default function CampPage({
                 return {
                     linkId: link?.id,
                     campId: cId,
-                    campName: campObj ? getCampName(campObj, cId) : `Kampány #${cId}`,
+                    campName: campObj ? getCampName(campObj, cId) : `Campaign #${cId}`,
                     characterId: charId,
                     characterName:
                         link?.characterName ??
                         charObj?.name ??
                         (typeof link?.character === 'object' ? link?.character?.name : null) ??
-                        `Karakter #${charId}`,
+                        `Character #${charId}`,
                 }
             })
     }, [campCharacters, currentUserId, sajatKarakterMap, campMap])
@@ -208,19 +206,17 @@ export default function CampPage({
             }
 
             if (!res.ok) {
-                const err = new Error(
-                    `Hiba a meghívás elfogadásakor`
-                )
+                const err = new Error('Error accepting invitation')
                 err.status = res.status
                 throw err
             }
 
             setSiker(
-                `"${meghivas.characterName}" elfogadta a meghívást a(z) "${meghivas.campName}" kampányba.`
+                `"${meghivas.characterName}" accepted the invitation to "${meghivas.campName}".`
             )
             await betoltKampanyokat()
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült elfogadni a meghívást.')
+            kezeliHibat(err, 'Failed to accept invitation.')
         } finally {
             setElfogadasFolyamatbanId(null)
         }
@@ -246,7 +242,7 @@ export default function CampPage({
 
         const trimmedName = ujNev.trim()
         if (!trimmedName) {
-            setHiba('Add meg az új kampány nevét.')
+            setHiba('Enter a name for the new campaign.')
             return
         }
 
@@ -274,19 +270,17 @@ export default function CampPage({
             }
 
             if (!res.ok) {
-                const err = new Error(
-                    `Hiba a kampány létrehozásakor`
-                )
+                const err = new Error('Error creating campaign')
                 err.status = res.status
                 throw err
             }
 
             setUjNev('')
             setUjLeiras('')
-            setSiker(`"${trimmedName}" kampány létrehozva.`)
+            setSiker(`Campaign "${trimmedName}" created.`)
             await betoltKampanyokat()
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült létrehozni a kampányt.')
+            kezeliHibat(err, 'Failed to create campaign.')
         } finally {
             setLetrehozasFolyamatban(false)
         }
@@ -299,12 +293,12 @@ export default function CampPage({
         const dmId = getCampDmId(camp)
         const isDm = currentUserId != null && dmId != null && String(dmId) === currentUserId
         if (!isDm) {
-            setHiba('Csak a kampány DM-je törölheti a kampányt.')
+            setHiba('Only the campaign DM can delete the campaign.')
             return
         }
 
         const nev = getCampName(camp, id)
-        if (!window.confirm(`Biztosan törölni szeretnéd a(z) "${nev}" kampányt?`)) {
+        if (!window.confirm(`Are you sure you want to delete "${nev}"?`)) {
             return
         }
 
@@ -324,17 +318,15 @@ export default function CampPage({
             }
 
             if (!res.ok) {
-                const err = new Error(
-                    `Hiba a kampány törlésekor`
-                )
+                const err = new Error('Error deleting campaign')
                 err.status = res.status
                 throw err
             }
 
             setCamps((elozo) => elozo.filter((item) => getCampId(item) !== id))
-            setSiker(`"${nev}" kampány törölve.`)
+            setSiker(`Campaign "${nev}" deleted.`)
         } catch (err) {
-            kezeliHibat(err, 'Nem sikerült törölni a kampányt.')
+            kezeliHibat(err, 'Failed to delete campaign.')
         } finally {
             setTorlesFolyamatbanId(null)
         }
@@ -352,20 +344,20 @@ export default function CampPage({
         <div className="dnd-camp-lista-oldal">
             <div className="dnd-camp-lista-fejlec">
                 <div>
-                    <h1>Kampányok</h1>
+                    <h1>Campaigns</h1>
                     <span className="dnd-camp-lista-alcim">
                         {currentUser
-                            ? `Bejelentkezve: ${currentUser.username} (#${currentUser.id})`
-                            : 'Kampányok kezelése és megnyitása'}
+                            ? `Signed in: ${currentUser.username} (#${currentUser.id})`
+                            : 'Manage and open campaigns'}
                     </span>
                 </div>
 
                 <div className="dnd-camp-lista-gombok">
                     <button type="button" onClick={handleBack}>
-                        Vissza
+                        Back
                     </button>
                     <button type="button" onClick={onKilepes}>
-                        Kilépés
+                        Logout
                     </button>
                 </div>
             </div>
@@ -376,13 +368,13 @@ export default function CampPage({
             <div className="dnd-camp-lista-keret">
                 {meghivasok.length > 0 && (
                     <div className="dnd-camp-meghivas-sav">
-                        <h2>Beérkezett meghívások</h2>
+                        <h2>Incoming Invitations</h2>
                         <div className="dnd-camp-meghivas-lista">
                             {meghivasok.map((meghivas) => (
                                 <div key={meghivas.linkId} className="dnd-camp-meghivas-sor">
                                     <span>
-                                        <strong>{meghivas.characterName}</strong> meghívást kapott a(z){' '}
-                                        <strong>{meghivas.campName}</strong> kampányba.
+                                        <strong>{meghivas.characterName}</strong> was invited to{' '}
+                                        <strong>{meghivas.campName}</strong>.
                                     </span>
                                     <button
                                         type="button"
@@ -390,8 +382,8 @@ export default function CampPage({
                                         onClick={() => handleAcceptInvite(meghivas)}
                                     >
                                         {elfogadasFolyamatbanId === meghivas.linkId
-                                            ? 'Elfogadás...'
-                                            : 'Meghívás elfogadása'}
+                                            ? 'Accepting...'
+                                            : 'Accept Invitation'}
                                     </button>
                                 </div>
                             ))}
@@ -402,26 +394,26 @@ export default function CampPage({
                 <form className="dnd-camp-uj-urlap" onSubmit={handleCreateCamp}>
                     <input
                         type="text"
-                        placeholder="Új kampány neve *"
+                        placeholder="New campaign name *"
                         value={ujNev}
                         onChange={(e) => setUjNev(e.target.value)}
                         required
                     />
                     <input
                         type="text"
-                        placeholder="Rövid leírás (opcionális)"
+                        placeholder="Short description (optional)"
                         value={ujLeiras}
                         onChange={(e) => setUjLeiras(e.target.value)}
                     />
                     <button type="submit" disabled={letrehozasFolyamatban}>
-                        {letrehozasFolyamatban ? 'Létrehozás...' : 'Új kampány'}
+                        {letrehozasFolyamatban ? 'Creating...' : 'New Campaign'}
                     </button>
                 </form>
 
                 {tolt ? (
-                    <p>Kampányok betöltése...</p>
+                    <p>Loading campaigns...</p>
                 ) : camps.length === 0 ? (
-                    <p>Még nincs egyetlen kampány sem.</p>
+                    <p>No campaigns yet.</p>
                 ) : (
                     <div className="dnd-camp-racs">
                         {camps.map((camp, idx) => {
@@ -451,7 +443,7 @@ export default function CampPage({
                                             className="dnd-camp-kartya-leiras"
                                             style={{ opacity: 0.7 }}
                                         >
-                                            Nincs leírás megadva.
+                                            No description provided.
                                         </p>
                                     )}
 
@@ -461,7 +453,7 @@ export default function CampPage({
                                             disabled={id == null || torlesFolyamatban}
                                             onClick={() => handleOpenCamp(camp)}
                                         >
-                                            Megnyitás
+                                            Open
                                         </button>
                                         {isDm && (
                                             <button
@@ -469,7 +461,7 @@ export default function CampPage({
                                                 disabled={id == null || torlesFolyamatban}
                                                 onClick={() => handleDeleteCamp(camp)}
                                             >
-                                                {torlesFolyamatban ? 'Törlés...' : 'Törlés'}
+                                                {torlesFolyamatban ? 'Deleting...' : 'Delete'}
                                             </button>
                                         )}
                                     </div>

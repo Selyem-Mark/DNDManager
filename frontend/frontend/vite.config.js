@@ -3,15 +3,12 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
   plugins: [react()],
   server:{
     port:5173,
     proxy:{
-      '/api': 'http://localhost:9090'
+      '/api': 'http://localhost:9090',
+      '/h2': 'http://localhost:9090'
     }
   }
 })

@@ -17,9 +17,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -38,6 +41,16 @@ public class LocationCrudServiceImpl implements LocationCrudService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
+    private Long resolveCurrentUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null) {
+            throw new BadRequestException("Authenticated user not found");
+        }
+        UserEntity currentUser = userRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return currentUser.getId();
+    }
+
     private LocationEntity findEntityById(Long id) {
         return locationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found"));
@@ -50,8 +63,10 @@ public class LocationCrudServiceImpl implements LocationCrudService {
     @Override
     @Transactional
     public LocationResponse save(LocationCreateRequest request) {
-        UserEntity user = resolveUser(request.user());
+        Long targetUserId = request.user() != null ? request.user() : resolveCurrentUserId();
+        UserEntity user = resolveUser(targetUserId);
         LocationEntity entity = locationMapper.toEntity(request);
+        entity.setName(request.name().trim());
         entity.setUser(user);
         entity.setIsTemplate(Boolean.TRUE.equals(request.isTemplate()));
         return locationMapper.toResponse(locationRepository.save(entity));
@@ -66,6 +81,7 @@ public class LocationCrudServiceImpl implements LocationCrudService {
         }
         UserEntity user = resolveUser(request.user());
         locationMapper.updateEntity(request, entity);
+        entity.setName(request.name().trim());
         entity.setUser(user);
         if (request.isTemplate() != null) {
             entity.setIsTemplate(request.isTemplate());
@@ -95,10 +111,22 @@ public class LocationCrudServiceImpl implements LocationCrudService {
                 Math.min(pageable.getPageSize(), 100),
                 sort
         );
+
+        Long currentUserId = resolveCurrentUserId();
         Page<LocationEntity> page = (name == null || name.isBlank())
-                ? locationRepository.findAll(limited)
-                : locationRepository.findAllByNameContainingIgnoreCase(name, limited);
+                ? locationRepository.findAllByIsTemplateFalseAndUser_Id(currentUserId, limited)
+                : locationRepository.findAllByIsTemplateFalseAndUser_IdAndNameContainingIgnoreCase(
+                currentUserId, name.trim(), limited
+        );
         return page.map(locationMapper::toResponse);
+    }
+
+    @Override
+    public List<LocationResponse> findAllTemplates() {
+        return locationRepository.findByIsTemplateTrueOrderByNameAsc()
+                .stream()
+                .map(locationMapper::toResponse)
+                .toList();
     }
 
     @Override
