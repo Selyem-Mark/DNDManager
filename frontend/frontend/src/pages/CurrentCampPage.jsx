@@ -48,11 +48,22 @@ function getCampLocationId(camp) {
     return ''
 }
 
-function getDmId(camp, fallbackUserId) {
-    if (fallbackUserId != null) return Number(fallbackUserId)
+function extractCampDmId(camp) {
+    if (!camp) return null
     if (camp?.dmId != null) return Number(camp.dmId)
-    if (typeof camp?.dm === 'number') return camp.dm
+    if (typeof camp?.dm === 'number' || typeof camp?.dm === 'string') return Number(camp.dm)
     if (camp?.dm?.id != null) return Number(camp.dm.id)
+    if (camp?.userId != null) return Number(camp.userId)
+    if (camp?.ownerId != null) return Number(camp.ownerId)
+    if (camp?.user?.id != null) return Number(camp.user.id)
+    if (camp?.owner?.id != null) return Number(camp.owner.id)
+    return null
+}
+
+function getDmId(camp, fallbackUserId) {
+    const existingDm = extractCampDmId(camp)
+    if (existingDm != null && !Number.isNaN(existingDm)) return existingDm
+    if (fallbackUserId != null) return Number(fallbackUserId)
     return null
 }
 
@@ -87,6 +98,12 @@ export default function CurrentCampPage({
     const [siker, setSiker] = useState('')
 
     const isNewMode = activeCampId == null
+    const campDmId = extractCampDmId(camp)
+    const isDm = useMemo(() => {
+        if (isNewMode) return currentUser?.id != null
+        if (currentUser?.id == null || campDmId == null || Number.isNaN(campDmId)) return false
+        return String(currentUser.id) === String(campDmId)
+    }, [isNewMode, currentUser?.id, campDmId])
 
     function kezeliHibat(err, alapUzenet) {
         if (err?.status === 401) {
@@ -112,7 +129,7 @@ export default function CurrentCampPage({
         setDmNote('')
     }
 
-    function kitoltMezoket(adat) {
+    function kitoltMezoket(adat, userObj) {
         const obj = adat?.camp ?? adat
         setCamp(obj)
         setName(obj?.name ?? '')
@@ -127,7 +144,11 @@ export default function CurrentCampPage({
                 : ''
         )
         setCampStart(obj?.campStart ? String(obj.campStart).slice(0, 10) : '')
-        setDmNote(obj?.dmNote ?? '')
+
+        const dmId = extractCampDmId(obj)
+        const userId = userObj?.id ?? currentUser?.id
+        const userIsDm = userId != null && dmId != null && !Number.isNaN(dmId) && String(userId) === String(dmId)
+        setDmNote(userIsDm ? (obj?.dmNote ?? '') : '')
     }
 
     async function betoltes(targetId) {
@@ -189,7 +210,7 @@ export default function CurrentCampPage({
 
             if (res.ok) {
                 const data = await res.json()
-                kitoltMezoket(data)
+                kitoltMezoket(data, resolvedUser)
                 return
             }
 
@@ -201,7 +222,7 @@ export default function CurrentCampPage({
                 const allCamps = kicsomagolLista(await listRes.json())
                 const found = allCamps.find((c) => String(getCampId(c)) === String(targetId))
                 if (found) {
-                    kitoltMezoket(found)
+                    kitoltMezoket(found, resolvedUser)
                     return
                 }
             }
@@ -250,7 +271,7 @@ export default function CurrentCampPage({
             sessionNumber: parseOptionalInt(sessionNumber),
             campStart: campStart.trim() ? campStart.trim() : null,
             dm: resolvedDm,
-            dmNote: dmNote.trim() || null,
+            dmNote: isDm ? (dmNote.trim() || null) : (camp?.dmNote ?? null),
         }
 
         setMentesFolyamatban(true)
@@ -338,7 +359,7 @@ export default function CurrentCampPage({
                     </h1>
                     {currentUser && (
                         <span>
-                            DM: <strong>{currentUser.username}</strong> (ID: {currentUser.id}
+                            User: <strong>{currentUser.username}</strong> (ID: {currentUser.id}
                             {currentUser.type ? `, type: ${currentUser.type}` : ''})
                         </span>
                     )}
@@ -469,16 +490,18 @@ export default function CurrentCampPage({
                                 </div>
                             </div>
 
-                            <div className="dnd-camp-blokk">
-                                <h2 className="dnd-camp-blokk-cim">DM NOTES</h2>
-                                <textarea
-                                    maxLength={2000}
-                                    className="dnd-camp-textarea"
-                                    value={dmNote}
-                                    onChange={(e) => setDmNote(e.target.value)}
-                                />
-                                <span className="dnd-camp-lab">SECRET DM NOTES AND OBSERVATIONS</span>
-                            </div>
+                            {isDm && (
+                                <div className="dnd-camp-blokk">
+                                    <h2 className="dnd-camp-blokk-cim">DM NOTES</h2>
+                                    <textarea
+                                        maxLength={2000}
+                                        className="dnd-camp-textarea"
+                                        value={dmNote}
+                                        onChange={(e) => setDmNote(e.target.value)}
+                                    />
+                                    <span className="dnd-camp-lab">SECRET DM NOTES AND OBSERVATIONS</span>
+                                </div>
+                            )}
                         </div>
 
                         <div className="dnd-camp-oszlop">
